@@ -1092,6 +1092,7 @@ function cloudErr(e){
   const c=String((e&&(e.code||e.message))||e);
   const m={'auth/invalid-credential':'Nom ou mot de passe incorrect.','auth/wrong-password':'Nom ou mot de passe incorrect.','auth/user-not-found':'Nom ou mot de passe incorrect.','auth/invalid-login-credentials':'Nom ou mot de passe incorrect.','auth/email-already-in-use':'Ce nom est déjà pris.','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/network-request-failed':'Pas de connexion internet.','auth/operation-not-allowed':'La connexion par mot de passe n\'est pas activée dans Firebase.','auth/unauthorized-domain':'Domaine non autorisé : ajoute jpthewise.github.io dans Firebase → Authentication → Settings.','auth/too-many-requests':'Trop d\'essais, réessaie dans un moment.','app/badname':'Choisis un nom d\'au moins 2 lettres ou chiffres.','app/nogame':'Aucune partie avec ce code.'};
   for(const k in m)if(c.includes(k))return m[k];
+  if(c.includes('app/wrongsys'))return 'Ce code appartient à Chroniques de l\'Anormalité.';
   if(/PERMISSION_DENIED/i.test(c))return 'Accès refusé : vérifie que les règles de la base Firebase sont bien publiées.';
   return 'Erreur : '+esc(c);
 }
@@ -1609,6 +1610,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
       const m=await Db.get(R('games/'+code+'/meta'));
       if(!m.exists())throw{code:'app/nogame'};
       const meta=m.val(),gm=meta.gm===uid();
+      if(meta.sys==='lotm')throw{code:'app/wrongsys'};
       if(!gm)await Db.set(R('games/'+code+'/members/'+uid()),{name:Cloud.user.name,online:true,ts:Date.now()});
       await Db.set(R('users/'+uid()+'/sessions/'+code),{name:meta.name,role:gm?'gm':'player',charId:charId||null,ts:Date.now()});
       return{meta,role:gm?'gm':'player'};
