@@ -783,7 +783,7 @@ const profOf=c=>{const a=((PASTS[c.past]||{}).sk||[]).concat((JOBS[c.job]||{}).s
 /* ===================== ÉCRAN : ACCUEIL ===================== */
 function home(){
   view='home';curId=null;clearInterval(ltTimer);stageDispose();
-  let h=`<h1>Chroniques de l'Anormalité</h1><div class="muted" style="text-align:center">Sous l'Œil Sanglant de la Lune · Fiches de Transcendants</div>`;
+  let h=`<div class="seg" style="margin-bottom:10px"><button class="" onclick="location.href='index.html'">🐙 Appel de Cthulhu</button><button class="on" onclick="location.href='lotm.html'">🌙 Chroniques de l'Anormalité</button></div><h1>Chroniques de l'Anormalité</h1><div class="muted" style="text-align:center">Sous l'Œil Sanglant de la Lune · Fiches de Transcendants</div>`;
   h+=cloudHome();
   if(!chars.length)h+=`<div class="card muted" style="text-align:center">Aucun personnage pour l'instant.<br>Bois ta première Potion !</div>`;
   chars.forEach(c=>{
@@ -1281,6 +1281,7 @@ function cloudErr(e){
   const c=String((e&&(e.code||e.message))||e);
   const m={'auth/invalid-credential':'Nom ou mot de passe incorrect.','auth/wrong-password':'Nom ou mot de passe incorrect.','auth/user-not-found':'Nom ou mot de passe incorrect.','auth/invalid-login-credentials':'Nom ou mot de passe incorrect.','auth/email-already-in-use':'Ce nom est déjà pris.','auth/weak-password':'Mot de passe trop court (6 caractères minimum).','auth/network-request-failed':'Pas de connexion internet.','auth/operation-not-allowed':'La connexion par mot de passe n\'est pas activée dans Firebase.','auth/unauthorized-domain':'Domaine non autorisé : ajoute jpthewise.github.io dans Firebase → Authentication → Settings.','auth/too-many-requests':'Trop d\'essais, réessaie dans un moment.','app/badname':'Choisis un nom d\'au moins 2 lettres ou chiffres.','app/nogame':'Aucune partie avec ce code.'};
   for(const k in m)if(c.includes(k))return m[k];
+  if(c.includes('app/wrongsys'))return 'Ce code appartient à Chroniques de l\'Anormalité.';
   if(c.includes('app/wrongsys'))return 'Ce code appartient à un autre jeu (Appel de Cthulhu).';
   if(/PERMISSION_DENIED/i.test(c))return 'Accès refusé : vérifie que les règles de la base Firebase sont bien publiées.';
   return 'Erreur : '+esc(c);
@@ -1803,6 +1804,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(
       if(!m.exists())throw{code:'app/nogame'};
       const meta=m.val(),gm=meta.gm===uid();
       if(meta.sys!=='lotm')throw{code:'app/wrongsys'};
+      if(meta.sys==='lotm')throw{code:'app/wrongsys'};
       if(!gm)await Db.set(R('games/'+code+'/members/'+uid()),{name:Cloud.user.name,online:true,ts:Date.now()});
       await Db.set(R('users/'+uid()+'/lsessions/'+code),{name:meta.name,role:gm?'gm':'player',charId:charId||null,ts:Date.now()});
       return{meta,role:gm?'gm':'player'};

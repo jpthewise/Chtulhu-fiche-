@@ -688,7 +688,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;',
 /* ===================== ÉCRAN : ACCUEIL ===================== */
 function home(){
   view='home';curId=null;clearInterval(ltTimer);stageDispose();
-  let h=`<h1>Appel de Cthulhu</h1><div class="muted" style="text-align:center">7e édition · Fiches d'investigateurs</div>`;
+  let h=`<div class="seg" style="margin-bottom:10px"><button class="on" onclick="location.href='index.html'">🐙 Appel de Cthulhu</button><button class="" onclick="location.href='lotm.html'">🌙 Chroniques de l\'Anormalité</button></div><h1>Appel de Cthulhu</h1><div class="muted" style="text-align:center">7e édition · Fiches d'investigateurs</div>`;
   h+=cloudHome();
   if(!chars.length)h+=`<div class="card muted" style="text-align:center">Aucun investigateur pour l'instant.<br>Crée le premier !</div>`;
   chars.forEach(c=>{
