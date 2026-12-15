@@ -521,7 +521,7 @@ const diffTxt=d=>d>0?'facile +'+d:d<0?(d===-20?'difficile −20':d===-40?'extrê
 const advTxt=a=>a>0?'avantage':a<0?'désavantage':'';
 
 let ovTimer=null;
-function closeOv(){clearInterval(ovTimer);if(typeof stageDispose==='function')stageDispose();document.getElementById('ov').classList.add('hidden');if(typeof pendingUi!=='undefined'&&pendingUi){pendingUi=false;setTimeout(()=>{if(view==='gm')gmRefresh('all');else if(view==='sheet')sheet()},60)}if(typeof view!=='undefined'&&((view==='sheet'&&tab==='jeu')||(view==='gm'&&gtab==='dice'))&&document.getElementById('dieStage'))setTimeout(initIdle,0)}
+function closeOv(){if(typeof ovQ!=='undefined'&&ovQ.length){const f=ovQ.shift();setTimeout(f,150)}clearInterval(ovTimer);if(typeof stageDispose==='function')stageDispose();document.getElementById('ov').classList.add('hidden');if(typeof pendingUi!=='undefined'&&pendingUi){pendingUi=false;setTimeout(()=>{if(view==='gm')gmRefresh('all');else if(view==='sheet')sheet()},60)}if(typeof view!=='undefined'&&((view==='sheet'&&tab==='jeu')||(view==='gm'&&gtab==='dice'))&&document.getElementById('dieStage'))setTimeout(initIdle,0)}
 function openOv(html){document.getElementById('box').innerHTML=html;document.getElementById('ov').classList.remove('hidden')}
 function pad2(n){return String(n*10).padStart(2,'0')}
 
@@ -803,7 +803,7 @@ function showCheck2D(label,t,adv,onDone,opts){
 }
 function reroll(kind){
   const F=FATE;if(!F||!F.opts||!F.opts.onReroll)return;
-  closeOv();
+  ovQ.length=0;closeOv();
   setTimeout(()=>showCheck(F.label+' (relance)',F.t,F.adv,r=>F.opts.onReroll(r,kind),{note:kind==='fate'?'Destin forcé':'Point de Destin'}),60);
 }
 
@@ -921,7 +921,7 @@ function renderWiz(){
     h+=`<div class="card"><div class="row" style="align-items:flex-start">
       ${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
       <div style="flex:1"><label style="margin-top:0">Portrait</label><button class="pri" style="width:100%" onclick="portraitPicker(true)">🎭 Choisir un visage pré-tiré</button><label>…ou importer ta propre image</label><input type="file" accept="image/*" onchange="loadImg(this,true)"></div></div>
-      <label>Nom (style victorien)</label><input value="${esc(c.name)}" oninput="W.c.name=this.value" placeholder="ex. Élise Marchand">
+      <label>Nom (style victorien)</label><input value="${esc(c.name)}" oninput="W.c.name=this.value;wizChk()" placeholder="ex. Élise Marchand">
       <label>Nom du joueur</label><input value="${esc(c.player)}" oninput="W.c.player=this.value">
       <label>Âge</label><input type="number" inputmode="numeric" value="${c.age}" oninput="W.c.age=parseInt(this.value)||0">
       <label>Concept : qui étais-tu avant ? pourquoi avoir bu la Potion ?</label><textarea rows="4" oninput="W.c.concept=this.value" placeholder="Un médecin désabusé, un aristocrate ruiné, un criminel en fuite…">${esc(c.concept)}</textarea></div>
@@ -979,7 +979,7 @@ function renderWiz(){
     h+=`<div class="card"><div class="muted">La Corruption cherchera à effacer ton humanité. Pour résister, accroche-toi à quelque chose de réel. Tant que ton Ancre existe, tu peux réduire ta Corruption entre les scénarios. La perdre te fait glisser beaucoup plus vite.</div>
       <div class="chips" style="margin-top:10px">${['Une personne','Un lieu','Un objet'].map(t=>`<button class="chip ${c.anchorType===t?'on':''}" onclick="W.c.anchorType='${t}';renderWiz()">${t}</button>`).join('')}</div>
       <label>${c.anchorType==='Une personne'?'Ex. : ta petite sœur, un amour perdu':c.anchorType==='Un lieu'?'Ex. : l\'orphelinat de ton enfance, ton bureau':'Ex. : la montre de ton père, ton journal intime'}</label>
-      <input value="${esc(c.anchor)}" oninput="W.c.anchor=this.value"></div>`;
+      <input value="${esc(c.anchor)}" oninput="W.c.anchor=this.value;wizChk()"></div>`;
     ok=!!c.anchor.trim();
   }else{
     const d=derive(c),P=PATHS[c.path],j=JOBS[c.job];
@@ -989,9 +989,22 @@ function renderWiz(){
       <div class="muted" style="margin-top:10px">PV ${d.hpMax} · Énergie ${d.spiMax} · Volonté ${d.vol} · Initiative ${d.init} · Dégâts ${d.db}<br>Argent : ${j.l} £ · ${j.eq}</div></div>
       <div class="muted">Check-list : 6 Piliers ✔ dérivés ✔ origine ✔ 8 compétences à 40 % ✔ 100 points (${100-spent(c)} restants) ✔ occultes à 30 % ✔ pouvoirs de la Séquence 9 ✔ nom et Ancre ✔</div>`;
   }
-  h+=`<div class="row" style="margin-top:14px">${s>0?'<button onclick="wizGo(-1)">Retour</button>':''}${s<STEPS.length-1?`<button class="pri" ${ok?'':'disabled'} onclick="wizGo(1)">Suivant</button>`:'<button class="pri" onclick="finishWiz()">Créer le personnage</button>'}</div>`;
+  h+=`<div class="row" style="margin-top:14px">${s>0?'<button onclick="wizGo(-1)">Retour</button>':''}${s<STEPS.length-1?`<button class="pri" id="wnext" ${wizOk()?'':'disabled'} onclick="wizGo(1)">Suivant</button>`:'<button class="pri" onclick="finishWiz()">Créer le personnage</button>'}</div>`;
   document.getElementById('app').innerHTML=h;
 }
+function wizOk(){
+  const c=W.c,s=W.step;
+  if(s===0)return !!(c.name||'').trim();
+  if(s===1)return !!c.origin;
+  if(s===2)return !!(c.base&&c.base.VIG);
+  if(s===3)return !!c.past;
+  if(s===4)return !!c.job;
+  if(s===5)return (c.extra||[]).length===dupCount(c);
+  if(s===6)return !!c.path;
+  if(s===7)return !!(c.anchor||'').trim();
+  return true;
+}
+function wizChk(){const b=document.getElementById('wnext');if(b)b.disabled=!wizOk()}
 function wizGo(v){W.step=Math.max(0,Math.min(STEPS.length-1,W.step+v));window.scrollTo(0,0);renderWiz()}
 function pickOrigin(k){if(W.c.origin!==k){W.c.origin=k;W.c.base={};W.c.rerolled=false}renderWiz()}
 function pickPast(k){W.c.past=k;W.c.pts={};W.c.extra=[];renderWiz()}
@@ -1008,15 +1021,20 @@ function tumble(ids,fn,done){
     if(++n>=12){clearInterval(t);fn();done()}
   },70);
 }
+const PILFACES=Array.from({length:10},(_,i)=>String(40+i*5));
+function pilSpec(v){return{type:10,color:C_BODY,glow:G_FREE,labels:PILFACES,result:String(v)}}
 function rollPiliers(){
-  tumble(PIL.map(k=>'s_'+k),()=>{
-    PIL.forEach(k=>W.c.base[k]=rollPil());
-    if(W.c.origin==='heir')W.c.base.SPI=Math.max(rollPil(),rollPil());
-  },renderWiz);
+  const c=W.c;
+  PIL.forEach(k=>c.base[k]=rollPil());
+  if(c.origin==='heir')c.base.SPI=Math.max(rollPil(),rollPil());
+  diceOv('Les six Piliers','35 + (1d10 × 5) chacun'+(c.origin==='heir'?' · Spiritualité : meilleur de 2':''),PIL.map(k=>pilSpec(c.base[k])),
+    'Total '+PIL.reduce((a,k)=>a+c.base[k],0),PIL.map(k=>k+' '+c.base[k]).join(' · '),null,renderWiz);
 }
 function rerollLow(){
   const c=W.c;let lo=PIL[0];PIL.forEach(k=>{if(c.base[k]<c.base[lo])lo=k});
-  tumble(['s_'+lo],()=>{let v=rollPil();if(c.origin==='heir'&&lo==='SPI')v=Math.max(v,rollPil());c.base[lo]=v;c.rerolled=true},renderWiz);
+  let v=rollPil();if(c.origin==='heir'&&lo==='SPI')v=Math.max(v,rollPil());
+  c.base[lo]=v;c.rerolled=true;
+  diceOv('Filet de sécurité','Relance du Pilier le plus bas : '+PILN[lo],[pilSpec(v)],String(v),PILN[lo],null,renderWiz);
 }
 function adjSk(i,v){
   const c=W.c,n=SKILLS[i][0];
@@ -1106,7 +1124,7 @@ function tabJeu(c,d){
   const volEff=d.vol+d.corMal-(c.origin==='heir'?15:0)+(c.origin==='trans'?20:0);
   return`<div class="party" id="party">${partyInner(c,d)}</div>
   ${c.cor>=100?'<div class="card" style="border-color:#c0392b;text-align:center;color:#ff7a7a"><b>☠ PERTE DE CONTRÔLE</b><div class="muted">Ton corps mute en monstre : ton Gardien décide de la suite. Désigne l\'allié que tu protèges avec ton dernier souffle d\'humanité.</div></div>':''}
-  ${c.undoRise?`<div class="card" style="border-color:#d8b26a"><div class="between"><div><b>Montée de Séquence effectuée</b><div class="muted">Une erreur ? Tu peux revenir en arrière.</div></div><button class="dng" onclick="undoRise()">Annuler la montée</button></div></div>`:''}
+  ${c.undoRise?`<div class="card" style="border-color:#d8b26a"><div class="between"><div><b>Montée de Séquence effectuée</b><div class="muted">Une erreur ? Tu peux revenir en arrière (disparaît dès que tu ajoutes un point de Digestion).</div></div><button class="dng" onclick="undoRise()">Annuler la montée</button></div></div>`:''}
   ${c.hp<=0?`<div class="card" style="border-color:#c0392b"><b style="color:#ff7a7a">À 0 PV : mourant</b><div class="muted">Jet de Résistance à chaque tour ; trois échecs cumulés = mort. Premiers soins (Médecine) : stabilisé à 1 PV.</div><div class="row" style="margin-top:8px"><button onclick="rollSk('Résistance')">Jet de Résistance</button><button onclick="rollSk('Médecine')">Jet de Médecine</button></div></div>`:''}
   <div class="card row" style="align-items:center">
     ${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
@@ -1116,6 +1134,10 @@ function tabJeu(c,d){
     <div class="big2 hp"><div class="bt">${ICO_HEART}<div><small>Points de vie</small><b class="r">${c.hp}<span>/${d.hpMax}</span></b></div></div>${bar(c.hp,d.hpMax,'var(--red)')}<div class="ctl"><button class="sm" onclick="trk('hp',-1,${d.hpMax})">−</button><button class="sm" onclick="trk('hp',1,${d.hpMax})">+</button></div></div>
     <div class="big2 sn"><div class="bt">${ICO_FLAME}<div><small>Énergie spirituelle</small><b class="p">${c.spi}<span>/${d.spiMax}</span></b></div></div>${bar(c.spi,d.spiMax,'var(--purple)')}<div class="ctl"><button class="sm" onclick="trk('spi',-1,${d.spiMax})">−</button><button class="sm" onclick="trk('spi',1,${d.spiMax})">+</button></div></div>
   </div>
+  ${dicePanel()}
+  ${sess?`<div class="card"><h3>Jets de la table</h3><div class="log" id="feed">${feedHtml(6)}</div></div>`:''}
+  <div class="card"><h3>Raccourcis</h3>${favs.length?`<div class="chips" style="margin-top:8px">${favs.map(n=>`<button class="chip fav" onclick="rollSk('${n}')">${n} <b>${skillVal(n,c)}</b></button>`).join('')}</div>`:`<div class="muted" style="margin-top:6px">Touche l'étoile ☆ d'une compétence dans l'onglet Compétences pour l'ajouter ici.</div>`}
+    <button style="margin-top:10px;width:100%" onclick="setTab('comp')">Ouvrir les compétences ⚔</button></div>
   <div class="card cor"><h3 style="text-align:center;color:${c.cor>=50?'#ff7a7a':'var(--gold)'}">⚠ Corruption — ${c.cor} / 100</h3>
     ${corGauge(c.cor,d.corMin)}
     <div class="corticks"><span style="left:0">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%">100</span></div>
@@ -1130,15 +1152,12 @@ function tabJeu(c,d){
     <div style="margin-top:6px"><b>Déclencheur :</b> <span class="muted">${P.trig}</span></div>
     <div class="chips" style="margin-top:10px"><button class="chip" onclick="digAdd(-.5)">−0,5</button><button class="chip" onclick="digAdd(.5)">+0,5</button><button class="chip" onclick="digAdd(1)">+1</button><button class="chip" onclick="digAdd(2)">+2</button><button class="chip" onclick="digAdd(3)">+3</button></div>
     <div class="muted" style="margin-top:6px">Le Gardien valide tes moments d'Acting : 0,5 · 1 · 2 · 3 (rare). Règle d'or : on ne digère que quand on <i>devient</i> son rôle, pas quand on le simule.</div>
+    ${c.undoRise?`<button class="dng" style="width:100%;margin-top:10px" onclick="undoRise()">↩ Annuler la dernière montée de Séquence</button>`:''}
     ${full?`<button class="pri" style="width:100%;margin-top:10px" onclick="riseOpen()">Digestion complète : as-tu bu la potion ${esc(nextName(c))} ?</button>`:''}`
     :`<div class="muted" style="text-align:center">Séquence 5 : le sommet de l'histoire. Aucun personnage joueur ne va plus loin.</div>`}</div>
   <div class="card"><div class="between"><div><h3>Destin</h3><div class="muted">Forcer le destin : ${c.fate||0}/3 ce scénario (+1d4 Corruption, jamais sur un 00)</div></div>${c.origin==='human'?`<div style="font-size:26px;color:var(--gold)">${'●'.repeat(c.destin)}${'○'.repeat(Math.max(0,2-c.destin))}</div>`:''}</div>
     ${c.origin==='human'?`<div class="muted">Points de Destin : relancer un jet raté, sans Corruption.</div><div class="row" style="margin-top:8px"><button class="sm" onclick="trk('destin',-1,2)">−</button><button class="sm" onclick="trk('destin',1,2)">+</button></div>`:''}
-    <div class="row" style="margin-top:8px"><button onclick="newScenario()">Nouveau scénario</button><button onclick="rest('night')">Nuit de repos</button><button onclick="rest('med')">Méditation 1 h</button></div></div>
-  ${dicePanel()}
-  ${sess?`<div class="card"><h3>Jets de la table</h3><div class="log" id="feed">${feedHtml(6)}</div></div>`:''}
-  <div class="card"><h3>Raccourcis</h3>${favs.length?`<div class="chips" style="margin-top:8px">${favs.map(n=>`<button class="chip fav" onclick="rollSk('${n}')">${n} <b>${skillVal(n,c)}</b></button>`).join('')}</div>`:`<div class="muted" style="margin-top:6px">Touche l'étoile ☆ d'une compétence dans l'onglet Compétences pour l'ajouter ici.</div>`}
-    <button style="margin-top:10px;width:100%" onclick="setTab('comp')">Ouvrir les compétences ⚔</button></div>`;
+    <div class="row" style="margin-top:8px"><button onclick="newScenario()">Nouveau scénario</button><button onclick="rest('night')">Nuit de repos</button><button onclick="rest('med')">Méditation 1 h</button></div></div>`;
 }
 function refreshSheet(){if(view==='sheet'){if(ovOpen())pendingUi=true;else{const y=window.scrollY;sheet();window.scrollTo(0,y)}}}
 function digAdd(v){
@@ -1151,6 +1170,7 @@ function digAdd(v){
   const nd=Math.max(0,Math.min(dg[0],(c.digest||0)+v));
   const real=nd-(c.digest||0);if(!real)return;
   c.digest=nd;c.digScen=Math.max(0,(c.digScen||0)+(v>0?real:real));
+  if(real>0)delete c.undoRise;
   save();if(sess&&sess.role==='player')pushPub();
   if(real>0)logAdd(`Digestion <b>+${fmt(real)}</b> (${fmt(c.digest)}/${dg[0]})`);
   refreshSheet();
@@ -1167,21 +1187,28 @@ function riseOpen(){
 }
 function riseRoll(mal){
   closeOv();const c=cur(),d0=derive(c),dg=DIG[d0.sq];
-  setTimeout(()=>rollCheck('Ingestion — Volonté',d0.vol,{ctl:true,bonus:mal,noFate:true,noAdv:true,onResult:r=>{
-    c.undoRise={seq:c.seq||9,digest:c.digest,digScen:c.digScen||0,hpBonus:c.hpBonus||0,hp:c.hp,spi:c.spi,cor:c.cor};
-    const old=seqName(c),gain=r.lvl==='crit'?D(4):r.lvl==='ok'?D(6):r.lvl==='fail'?dsum(2,6):dsum(3,6);
-    c.seq=d0.sq-1;c.digest=0;c.digScen=0;
-    const hpg=D(6);c.hpBonus=(c.hpBonus||0)+hpg;
-    const d1=derive(c);
-    c.hp=Math.min(d1.hpMax,c.hp+hpg);c.spi=Math.min(d1.spiMax,c.spi+2);
-    c.cor=Math.min(100,(c.cor||0)+gain);
-    const before=c.cor;c.cor=Math.max(d1.corMin,c.cor-dg[2]);
-    save();if(sess&&sess.role==='player')pushPub();
-    shareRoll({kind:'power',label:'Potion : '+seqName(c),txt:'Séquence '+c.seq});
-    logAdd(`<b>Montée de Séquence</b> : ${esc(old)} → <b>${esc(seqName(c))}</b> (S${c.seq}) · Corruption +${gain} −${before-c.cor} · PV max +${hpg}`);
-    toast(`Tu es maintenant <b>${esc(seqName(c))}</b> (Séquence ${c.seq}). Corruption +${gain} puis −${before-c.cor} · PV max +${hpg} · Énergie max +2${r.lvl==='fumble'?'<br><b>Échec abyssal : mutation permanente, vois avec ton Gardien.</b>':''}${r.lvl==='fail'?'<br>Le premier scénario de cette Séquence compte pour moitié en Digestion.':''}`,r.lvl==='fumble'?'bad':'ok');
-    refreshSheet();
+  setTimeout(()=>rollCheck('Ingestion : Volonté',d0.vol,{ctl:true,bonus:mal,noFate:true,noAdv:true,onResult:r=>{
+    const gdice=r.lvl==='crit'?[1,4]:r.lvl==='ok'?[1,6]:r.lvl==='fail'?[2,6]:[3,6];
+    ovQ.push(()=>rollDmg('Ingestion : Corruption',gdice[0],gdice[1],gain=>{
+      ovQ.push(()=>rollDmg('Nouveau corps : PV max',1,6,hpg=>finishRise(r,gain,hpg,dg),{sub:'PV max gagnés'}));
+    },{sub:'Corruption de la potion'}));
   }}),80);
+}
+function finishRise(r,gain,hpg,dg){
+  const c=cur(),d0=derive(c);
+  c.undoRise={seq:c.seq||9,digest:c.digest,digScen:c.digScen||0,hpBonus:c.hpBonus||0,hp:c.hp,spi:c.spi,cor:c.cor};
+  const old=seqName(c);
+  c.seq=d0.sq-1;c.digest=0;c.digScen=0;
+  c.hpBonus=(c.hpBonus||0)+hpg;
+  const d1=derive(c);
+  c.hp=Math.min(d1.hpMax,c.hp+hpg);c.spi=Math.min(d1.spiMax,c.spi+2);
+  c.cor=Math.min(100,(c.cor||0)+gain);
+  const before=c.cor;c.cor=Math.max(d1.corMin,c.cor-dg[2]);
+  save();if(sess&&sess.role==='player')pushPub();
+  shareRoll({kind:'power',label:'Potion : '+seqName(c),txt:'Séquence '+c.seq});
+  logAdd(`<b>Montée de Séquence</b> : ${esc(old)} → <b>${esc(seqName(c))}</b> (S${c.seq}) · Corruption +${gain} −${before-c.cor} · PV max +${hpg}`);
+  toast(`Tu es maintenant <b>${esc(seqName(c))}</b> (Séquence ${c.seq}). Corruption +${gain} puis −${before-c.cor} · PV max +${hpg} · Énergie max +2${r.lvl==='fumble'?'<br><b>Échec abyssal : mutation permanente, vois avec ton Gardien.</b>':''}${r.lvl==='fail'?'<br>Le premier scénario de cette Séquence compte pour moitié en Digestion.':''}`,r.lvl==='fumble'?'bad':'ok');
+  refreshSheet();
 }
 const nextName=c=>{const P=PATHS[c.path],sq=seqOf(c);return P&&P.seq[8-(sq-1)]?P.seq[8-(sq-1)].n:'?'};
 function undoRise(){
@@ -1225,7 +1252,12 @@ function corHandler(compute){
   let g=0;
   return r=>{const c=cur();if(!c)return;
     if(g){c.cor=Math.max(derive(c).corMin,c.cor-g);g=0}
-    const x=compute(r);if(x&&x.n>0)g=addCor(x.n,x.why,x.o);else refreshSheet()};
+    const x=compute(r);
+    if(x&&x.dice){
+      ovQ.push(()=>rollDmg('Corruption : '+x.why,x.dice[0],x.dice[1],n=>{
+        const m=x.half?Math.ceil(n/2):n;
+        g=addCor(m,x.why+(x.half?' (réduit de moitié)':''),x.o)},{sub:'Corruption'+(x.half?' · réduite de moitié (Volonté réussie)':'')}));
+    }else if(x&&x.n>0)g=addCor(x.n,x.why,x.o);else refreshSheet()};
 }
 function corMenu(){
   openOv(`<h2>Source de Corruption</h2><div class="muted" style="margin-bottom:8px">Tu fais un jet de Volonté : une réussite divise le gain par deux.</div>
@@ -1234,25 +1266,27 @@ function corMenu(){
 }
 function parseDice(e){const m=String(e).match(/^(\d+)d(\d+)$/);return m?dsum(+m[1],+m[2]):0}
 function corSource(i){
-  const s=SOURCES[i];closeOv();const c=cur(),d=derive(c);
-  if(s[2]){setTimeout(()=>{const n=parseDice(s[1]);addCor(n,s[0]);if(i===SOURCES.length-1)toast('Boire sans avoir digéré : Perte de Contrôle (voir ton Gardien).','bad')},80);return}
-  setTimeout(()=>rollCheck('Volonté — '+s[0],d.s.CTL,{ctl:true,noFate:false,fate:false,destin:c.destin||0,
-    onResult:corHandler(r=>{const full=parseDice(s[1]);return{n:(r.lvl==='ok'||r.lvl==='crit')?Math.ceil(full/2):full,why:s[0]+((r.lvl==='ok'||r.lvl==='crit')?' (réduit de moitié)':'')}})}),80);
+  const s=SOURCES[i];closeOv();const c=cur(),d=derive(c),m=String(s[1]).match(/^(\d+)d(\d+)$/),dc=[+m[1],+m[2]];
+  if(s[2]){setTimeout(()=>{rollDmg('Corruption : '+s[0],dc[0],dc[1],n=>{addCor(n,s[0]);if(i===SOURCES.length-1)toast('Boire sans avoir digéré : Perte de Contrôle (voir ton Gardien).','bad')})},80);return}
+  setTimeout(()=>rollCheck('Volonté : '+s[0],d.s.CTL,{ctl:true,noFate:false,fate:false,destin:c.destin||0,
+    onResult:corHandler(r=>({dice:dc,half:r.lvl==='ok'||r.lvl==='crit',why:s[0]}))}),80);
 }
 function reduceCor(kind){
   const c=cur(),d=derive(c);
-  let n,why,flag;
-  if(kind==='ancre'){n=D(6);why='Ancre';flag='ancreUsed'}
-  else if(kind==='ally'){n=D(4);why='Soutien d\'un allié';flag='allyUsed'}
-  else{if(!confirm('Purification de l\'Église (50 à 100 £, une fois par mois) : −2d6 Corruption. Confirmer ?'))return;n=dsum(2,6);why='Purification de l\'Église'}
+  let dc,why,flag;
+  if(kind==='ancre'){dc=[1,6];why='Ancre';flag='ancreUsed'}
+  else if(kind==='ally'){dc=[1,4];why='Soutien d\'un allié';flag='allyUsed'}
+  else{if(!confirm('Purification de l\'Église (50 à 100 £, une fois par mois) : −2d6 Corruption. Confirmer ?'))return;dc=[2,6];why='Purification de l\'Église'}
   if(flag&&c[flag]&&!confirm(why+' déjà utilisé ce scénario. Continuer quand même ?'))return;
-  const old=c.cor;c.cor=Math.max(d.corMin,c.cor-n);
-  if(flag)c[flag]=1;
-  let extra='';
-  if(kind==='ancre'&&c.origin==='human'&&c.destin<2){c.destin++;extra=' · +1 Destin'}
-  save();if(sess&&sess.role==='player')pushPub();
-  toast(`${why} : −${old-c.cor} Corruption${extra}`,'ok');logAdd(`${why} : <b>−${old-c.cor}</b> Corruption`);
-  refreshSheet();
+  rollDmg(why,dc[0],dc[1],n=>{
+    const old=c.cor;c.cor=Math.max(d.corMin,c.cor-n);
+    if(flag)c[flag]=1;
+    let extra='';
+    if(kind==='ancre'&&c.origin==='human'&&c.destin<2){c.destin++;extra=' · +1 Destin'}
+    save();if(sess&&sess.role==='player')pushPub();
+    toast(`${why} : −${old-c.cor} Corruption${extra}`,'ok');logAdd(`${why} : <b>−${old-c.cor}</b> Corruption`);
+    refreshSheet();
+  },{sub:'Corruption retirée'});
 }
 
 function tabFiche(c,d){
@@ -1317,9 +1351,9 @@ function doRitual(){
   shareRoll({kind:'power',label:'Rituel',txt:'−'+rit.sz+' Énergie'});
   rollCheck('Rituel',skillVal('Rituels Mystiques',c),{bonus:rb+(tg===1?-20:0),fate:false,destin:c.destin||0,
     onResult:corHandler(r=>{
-      if(r.lvl==='fumble'){toast('<b>Échec abyssal : une entité répond.</b>','bad');return{n:dsum(2,6),why:'rituel : échec abyssal'}}
-      if(r.lvl==='fail')return{n:tg===2?dsum(2,6):D(6),why:tg===2?'rituel raté (entité inconnue)':'rituel raté'};
-      if(tg===1)return{n:D(4),why:'rituel sur soi-même'};
+      if(r.lvl==='fumble'){toast('<b>Échec abyssal : une entité répond.</b>','bad');return{dice:[2,6],why:'rituel : échec abyssal'}}
+      if(r.lvl==='fail')return{dice:tg===2?[2,6]:[1,6],why:tg===2?'rituel raté (entité inconnue)':'rituel raté'};
+      if(tg===1)return{dice:[1,4],why:'rituel sur soi-même'};
       return null})});
 }
 function usePower(i){
@@ -1328,17 +1362,18 @@ function usePower(i){
     let b='';for(let v=cost[0];v<=cost[1];v++)b+=`<button onclick="payPower(${i},${v})">${v} Énergie</button>`;
     openOv(`<h2>${p.n}</h2><div class="muted">Coût variable</div><div class="row" style="margin-top:12px">${b}</div><button style="margin-top:10px" onclick="closeOv()">Annuler</button>`);return;
   }
-  if(cost==='d4')cost=D(4);
+  if(cost==='d4'){rollDmg('Coût : '+p.n,1,4,v=>payPower(i,v,true),{sub:'Énergie'});return}
   payPower(i,cost);
 }
-function payPower(i,cost){
-  closeOv();
+function payPower(i,cost,keep){
+  if(!keep)closeOv();
   const c=cur(),p=powersOf(c)[i];
   if(c.spi<cost){toast('Pas assez d\'Énergie spirituelle.','bad');return}
   c.spi-=cost;save();if(sess&&sess.role==='player')pushPub();
   shareRoll({kind:'power',label:p.n,txt:'−'+cost+' Énergie'});
   logAdd(`Pouvoir <b>${p.n}</b> (−${cost} Énergie)`);
   toast(`${p.n} : −${cost} Énergie`,'ok');
+  if(keep){refreshSheet();return}
   const y=window.scrollY;sheet();window.scrollTo(0,y);
 }
 
@@ -1491,13 +1526,13 @@ function rollCheck(label,t,o){
     logAdd(`<b>${esc(label)}</b>${tag?' ('+tag+')':''} (${tt}) → <b>${r.roll}</b> <span class="tag ${r.lvl}">${LBL[r.lvl]}</span>${notes.length?' <span class="muted">('+notes.join(', ')+')</span>':''}`);
     shareRoll({kind:'check',label:label+(tag?' ('+tag+')':''),t:tt,roll:r.roll,lvl:r.lvl,diff:dd,adv:aa});
   };
-  const effects=o.onResult||corHandler(r=>r.lvl==='fumble'?{n:D(6),why:'échec abyssal'}:null);
+  const effects=o.onResult||corHandler(r=>r.lvl==='fumble'?{dice:[1,6],why:'échec abyssal'}:null);
   const fate=!!c&&!o.noFate&&o.fate!==false;
   const left=c?3-(c.fate||0):0;
   showCheck(label,tt,adv,r=>{rec(r);effects(r)},{fate:fate||(!!c&&o.destin>0&&!o.noFate),fateLeft:fate?left:0,destin:c&&!o.noFate?(c.destin||0):0,note:notes.join(' · '),
     onReroll:(r,kind)=>{
       rec(r,kind==='fate'?'destin forcé':'point de Destin');
-      if(kind==='fate'){c.fate=(c.fate||0)+1;addCor(D(4),'forcer le destin',{noFolie:true,noCrit:true})}
+      if(kind==='fate'){c.fate=(c.fate||0)+1;save();ovQ.push(()=>rollDmg('Forcer le destin',1,4,n=>addCor(n,'forcer le destin',{noFolie:true,noCrit:true}),{sub:'Corruption'}))}
       else{c.destin=Math.max(0,(c.destin||0)-1);save();if(sess&&sess.role==='player')pushPub()}
       effects(r);
     }});
@@ -1512,6 +1547,42 @@ function editMenu(){
 }
 function delChar(){if(confirm('Supprimer ce personnage ?')){chars=chars.filter(c=>c.id!==curId);save();closeOv();home()}}
 
+
+/* ===== dés 3D pour tous les jets (dégâts, Corruption, PV…) ===== */
+let ovQ=[];
+function diceOv(title,sub,specs,big,small,cb,after){
+  openOv(`<h2>${title}</h2><div class="muted">${sub||''}</div><div class="stage" id="stage"></div><div class="big" id="tot">&nbsp;</div><div class="res" id="res"></div>
+  <button class="pri" id="okb" style="margin-top:12px" onclick="closeOv()" disabled>OK</button>`);
+  let done=false;
+  const fin=()=>{
+    if(done)return;done=true;
+    const t=document.getElementById('tot');
+    if(t){t.textContent=big;const r=document.getElementById('res');if(small){r.innerHTML=small;r.className='res show'}const b=document.getElementById('okb');if(b)b.disabled=false}
+    if(after)ovQ.push(after);
+    if(cb)cb();
+  };
+  setTimeout(fin,4200);
+  loadThree().then(ok=>{
+    const st=document.getElementById('stage');
+    if(!ok||!st){setTimeout(fin,500);return}
+    throwDice(st,specs,fin);
+  });
+}
+function rollDmg(label,cnt,n,cb,o){
+  o=o||{};
+  const labels=Array.from({length:n},(_,i)=>String(i+1));
+  const rolls=[];for(let i=0;i<cnt;i++)rolls.push(D(n));
+  const sum=rolls.reduce((a,b)=>a+b,0);
+  const specs=rolls.map(r=>({type:n,color:C_BODY,glow:G_FREE,labels,result:String(r)}));
+  diceOv(label,cnt+'d'+n+(o.sub?' · '+o.sub:''),specs,String(sum),rolls.length>1?rolls.join(' + ')+' = '+sum:'',()=>{
+    if(view==='sheet'&&cur()){
+      logAdd(`${esc(label)} (${cnt}d${n}) → <b>${sum}</b>${rolls.length>1?' <span class="muted">('+rolls.join(' + ')+')</span>':''}`);
+      if(!o.noShare)shareRoll({kind:'dice',label:label+' ('+cnt+'d'+n+')',txt:String(sum)+(rolls.length>1?' ('+rolls.join('+')+')':'')});
+    }
+    cb(sum,rolls);
+  },o.after);
+  return sum;
+}
 
 /* ===================== LIVRE DU JOUEUR / CODEX ===================== */
 const tb=(h,rows)=>`<table class="bk"><thead><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
