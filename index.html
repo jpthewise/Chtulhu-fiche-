@@ -854,6 +854,7 @@ function applyFx(){
   clearInterval(applyFx.t);
   if(sl&&fxOn){if(applyFx.last!==sl)setTimeout(whisper,900);applyFx.t=setInterval(whisper,sl===1?7000:sl===2?4500:2500)}
   applyFx.last=sl;
+  if(typeof tensionSched==='function')tensionSched(sl);
 }
 
 function whisper(){
@@ -885,22 +886,6 @@ const baseProf=c=>{const a=((PASTS[c.past]||{}).sk||[]).concat((JOBS[c.job]||{})
 const dupCount=c=>8-baseProf(c).length;
 const profOf=c=>{const a=baseProf(c);(c.extra||[]).forEach(x=>{if(!a.includes(x))a.push(x)});return a};
 const fmt=n=>Number.isInteger(n)?String(n):String(Math.round(n*10)/10).replace('.',',');
-
-/* ===================== ÉCRAN : ACCUEIL ===================== */
-function home(){
-  view='home';curId=null;clearInterval(ltTimer);stageDispose();
-  let h=`<h1>Chroniques de l'Anormalité</h1><div class="muted" style="text-align:center">Sous l'Œil Sanglant de la Lune · Fiches de Transcendants</div>`;
-  h+=cloudHome();
-  if(!chars.length)h+=`<div class="card muted" style="text-align:center">Aucun personnage pour l'instant.<br>Bois ta première Potion !</div>`;
-  chars.forEach(c=>{
-    h+=`<div class="card row" style="cursor:pointer" onclick="openSheet('${c.id}')">
-      ${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
-      <div style="flex:1"><h2 style="margin:0">${esc(c.name)||'Sans nom'}</h2><div class="muted">${esc(seqName(c))} · Séquence ${seqOf(c)} · ${esc((ORIGINS[c.origin]||{}).n||'')}</div><div class="muted">${esc(c.player)}</div></div></div>`;
-  });
-  h+=`<div class="fab"><button class="pri" onclick="newChar()">+ Nouveau Transcendant</button></div>`;
-  document.getElementById('app').innerHTML=h;applyFx();
-  if(user&&hasCloud())loadSessions();
-}
 
 /* ===================== CRÉATION ===================== */
 function newChar(){
@@ -1074,7 +1059,7 @@ function finishWiz(){
 let tab='jeu',skQ='',skCat=0,lastFree=null,ltTimer=null;
 const fd={n:100,cnt:1,mod:0,busy:false};
 const DICE_OPTS=[[1,4],[1,6],[2,6],[1,8],[1,10],[1,12],[1,20],[1,100]];
-function openSheet(id){curId=id;view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;lastFree=null;sheet()}
+function openSheet(id){curId=id;{const cc=chars.find(x=>x.id===id);if(cc)cc.lastOpen=Date.now()}view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;lastFree=null;sheet()}
 function setTab(t){tab=t;window.scrollTo(0,0);sheet()}
 function bar(v,max,col){return`<div class="bar"><i style="width:${max?Math.max(0,Math.min(100,v/max*100)):0}%;background:${col}"></i></div>`}
 function modSeg(){
@@ -1279,6 +1264,7 @@ function reduceCor(kind){
   if(flag&&c[flag]&&!confirm(why+' déjà utilisé ce scénario. Continuer quand même ?'))return;
   rollDmg(why,dc[0],dc[1],n=>{
     const old=c.cor;c.cor=Math.max(d.corMin,c.cor-n);
+    lossFx('sanrelief');
     if(flag)c[flag]=1;
     let extra='';
     if(kind==='ancre'&&c.origin==='human'&&c.destin<2){c.destin++;extra=' · +1 Destin'}
@@ -1405,6 +1391,7 @@ function trk(k,v,max){
   c[k]=Math.max(min,Math.min(max,(c[k]||0)+v));save();
   if(c[k]<old&&k==='hp')lossFx('hploss');
   if(c[k]>old&&k==='cor')lossFx('sanloss');
+  if(c[k]<old&&k==='cor')lossFx('sanrelief');
   if(sess&&sess.role==='player')pushPub();
   const y=window.scrollY;sheet();window.scrollTo(0,y);
 }
@@ -1871,6 +1858,143 @@ function portraitPicker(wiz){
 function pickPortrait(i,wiz){
   const url=portraitSvg(PORTRAITS[i].o);closeOv();
   if(wiz){W.c.img=url;renderWiz()}else{const c=cur();c.img=url;save();if(sess&&sess.role==='player')pushPub();sheet()}
+}
+
+
+/* ===================== ACCUEIL RAFFINÉ + AMBIANCE DE TENSION ===================== */
+const LOGO=`<svg viewBox="0 0 200 200" class="logo-svg" aria-hidden="true">
+<defs>
+<radialGradient id="lgIris" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#ff7a5a"/><stop offset=".55" stop-color="#b3122a"/><stop offset="1" stop-color="#3a0610"/></radialGradient>
+<linearGradient id="lgGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d58f"/><stop offset="1" stop-color="#b8893a"/></linearGradient>
+<radialGradient id="lgGlow" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#8a3cff" stop-opacity=".45"/><stop offset="1" stop-color="#8a3cff" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="100" cy="100" r="96" fill="url(#lgGlow)"/>
+<circle cx="100" cy="100" r="88" fill="none" stroke="url(#lgGold)" stroke-width="2.2"/>
+<circle cx="100" cy="100" r="82" fill="none" stroke="url(#lgGold)" stroke-width=".8" stroke-dasharray="1.5 5.2" opacity=".8"/>
+${Array.from({length:9},(_,i)=>{const a=(i/9)*Math.PI*2-Math.PI/2;return`<circle cx="${(100+88*Math.cos(a)).toFixed(1)}" cy="${(100+88*Math.sin(a)).toFixed(1)}" r="3" fill="#d8b26a"/>`}).join('')}
+<path class="lg-moon" d="M118 28a74 74 0 1 0 0 144a58 58 0 1 1 0-144z" fill="url(#lgGold)" opacity=".92"/>
+<path d="M44 102Q100 52 156 102Q100 152 44 102Z" fill="#0a0610" stroke="url(#lgGold)" stroke-width="3" stroke-linejoin="round"/>
+<g class="lg-iris"><circle cx="100" cy="102" r="21" fill="url(#lgIris)" stroke="#d8b26a" stroke-width="1.5"/><ellipse class="lg-pupil" cx="100" cy="102" rx="4" ry="16" fill="#05030a"/><circle cx="93" cy="94" r="3.2" fill="#fff" opacity=".7"/></g>
+<g fill="none" stroke="url(#lgGold)" stroke-width="2.4" stroke-linecap="round"><path d="M100 54v-12M78 60l-6-10M122 60l6-10"/>
+<path class="lg-tent" d="M86 140c-8 10 6 14-2 24M100 146c0 12 10 10 8 26M114 140c8 10-6 14 2 24"/></g>
+</svg>`;
+const QUOTES=['La Potion ne te rend pas plus fort. Elle te rend plus proche.','Tout pouvoir a un prix. Le tien est déjà en route.','Joue ton rôle, ou il jouera à ta place.','Ne regarde pas trop longtemps la Lune.','Chaque rituel est une phrase. Fais attention à ce que tu dis.','L\'Ancre est ce qui te reste quand tout le reste a changé.','Les ténèbres écoutent ceux qui ont bu.','On ne digère pas une potion. On devient ce qu\'elle raconte.'];
+(function(){
+  const st=document.createElement('style');
+  st.textContent=`
+.hero{text-align:center;padding:6px 0 4px;position:relative}
+.logo{width:150px;height:150px;margin:2px auto 0;position:relative}
+.logo-svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 14px rgba(160,90,255,.5))}
+.lg-moon{animation:lgm 6s ease-in-out infinite}
+@keyframes lgm{0%,100%{opacity:.82}50%{opacity:1}}
+.lg-iris{transform-origin:100px 102px;animation:lgb 7s infinite}
+@keyframes lgb{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.06)}}
+.lg-pupil{transform-origin:100px 102px;animation:lgp 5s ease-in-out infinite}
+@keyframes lgp{0%,100%{transform:scaleX(1)}50%{transform:scaleX(1.7)}}
+.lg-tent{animation:lgt 5s ease-in-out infinite;transform-origin:100px 140px}
+@keyframes lgt{0%,100%{transform:skewX(0)}50%{transform:skewX(6deg)}}
+.hero h1{font-size:25px;margin:6px 0 2px}
+.hero .tag{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim,#9b8fb0)}
+.hero .quote{margin:12px 18px 4px;font-style:italic;color:#cbb98a;font-size:14px;line-height:1.4;min-height:40px;transition:opacity .8s}
+.rsm{display:flex;border:1px solid #d8b26a;border-radius:16px;padding:12px;gap:12px;align-items:center;background:linear-gradient(135deg,rgba(216,178,106,.14),rgba(110,50,180,.12));margin:10px 0}
+.pcard{margin:10px 0}
+.pcard .mini{display:flex;gap:8px;margin-top:8px}
+.pcard .mini>div{flex:1}
+.pcard .mini small{display:flex;justify-content:space-between;font-size:11px;color:#a99dbd;margin-bottom:2px}
+.pcard .pill.new{background:#d8b26a;color:#1a1005}
+.hfoot{margin:18px 0 90px;text-align:center}
+.hfoot .row{justify-content:center;flex-wrap:wrap}
+.hfoot small{display:block;margin-top:10px;color:#7d7390;font-size:11px}
+/* flashs plus lents et plus doux */
+@keyframes flslow{0%{opacity:0}14%{opacity:1}100%{opacity:0}}
+#flash.sanloss{background:radial-gradient(circle,rgba(120,60,200,.12),rgba(120,60,200,.65));animation:flslow 2.8s ease-in-out}
+#flash.sanrelief{background:radial-gradient(circle,rgba(150,120,255,.05),rgba(110,150,255,.4));animation:flslow 3.6s ease-in-out}
+#flash.hploss{background:radial-gradient(circle,rgba(190,0,20,.06),rgba(190,0,20,.55));animation:flslow 2.2s ease-in-out}
+/* la Corruption ne tremble qu'à partir de 50 */
+body.san1 h1,body.san1 h2,body.san1 .stat b,body.san1 .trk b,body.san1 .ttl,body.san1 .big2 b,body.san1 .rbox b,body.san1 .pc b,body.san1 .big2 small{animation:none}
+body.san2 .card.cor,body.san3 .card.cor{animation:corp 2.4s ease-in-out infinite}
+@keyframes corp{0%,100%{box-shadow:0 0 10px rgba(140,60,220,.25);border-color:rgba(140,90,255,.5)}50%{box-shadow:0 0 34px rgba(200,80,255,.8);border-color:rgba(220,120,255,.95)}}
+/* surprises de tension */
+body.tflick #app{animation:tfl .9s steps(1) 1}
+@keyframes tfl{0%{opacity:1}12%{opacity:.1}22%{opacity:1}34%{opacity:.25}46%{opacity:1}60%{opacity:.05}72%{opacity:.9}100%{opacity:1}}
+body.theart #pulse{display:block;animation:beat 1.1s ease-in-out 3}
+body.tglitch #app{animation:tgl .42s steps(1) 1}
+@keyframes tgl{0%{transform:translateX(0);filter:none}20%{transform:translateX(-6px) skewX(2deg);filter:hue-rotate(160deg) saturate(2.4)}40%{transform:translateX(7px);filter:invert(.85)}60%{transform:translateX(-3px) skewX(-2deg);filter:hue-rotate(300deg)}100%{transform:none;filter:none}}
+.tshadow{position:fixed;top:0;bottom:0;width:46%;z-index:6;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(0,0,0,.78) 40%,rgba(0,0,0,.78) 60%,transparent);animation:tsh 2.6s ease-in-out forwards}
+@keyframes tsh{0%{left:-50%;opacity:0}15%{opacity:1}85%{opacity:1}100%{left:105%;opacity:0}}
+.teyes{position:fixed;z-index:6;pointer-events:none;width:64px;height:22px;opacity:0;animation:tey 3.2s ease-in-out forwards}
+.teyes i{position:absolute;top:6px;width:13px;height:7px;border-radius:50%;background:radial-gradient(circle,#ff5a4a,#a00 70%,transparent);box-shadow:0 0 12px 3px rgba(255,40,40,.7)}
+.teyes i:first-child{left:6px}.teyes i:last-child{right:6px}
+@keyframes tey{0%{opacity:0}25%{opacity:1}55%{opacity:1;transform:scaleY(1)}62%{transform:scaleY(.1)}70%{transform:scaleY(1)}100%{opacity:0}}
+.wh.red{color:rgba(255,90,90,.85);text-shadow:0 0 14px rgba(255,0,0,.8);font-size:22px;animation-duration:3.2s}
+`;
+  document.head.appendChild(st);
+})();
+function homeQuote(){const q=document.getElementById('hq');if(!q)return;clearInterval(homeQuote.t);let i=Math.floor(Math.random()*QUOTES.length);q.textContent='« '+QUOTES[i]+' »';
+  homeQuote.t=setInterval(()=>{if(view!=='home'){clearInterval(homeQuote.t);return}q.style.opacity=0;setTimeout(()=>{i=(i+1)%QUOTES.length;q.textContent='« '+QUOTES[i]+' »';q.style.opacity=1},800)},9000)}
+function charCard(c,first){
+  let mini='';
+  try{const d=derive(c);
+    mini=`<div class="mini"><div><small><span>PV</span><span>${c.hp}/${d.hpMax}</span></small>${bar(c.hp,d.hpMax,'#c0392b')}</div><div><small><span>Énergie</span><span>${c.spi}/${d.spiMax}</span></small>${bar(c.spi,d.spiMax,'var(--purple)')}</div><div><small><span>Corruption</span><span>${c.cor}</span></small>${bar(c.cor,100,'#8a5bd6')}</div></div>`}catch(e){}
+  return `<div class="card pcard ${first?'rsm':''}" style="cursor:pointer;${first?'display:block':''}" onclick="openSheet('${c.id}')">
+    <div class="row" style="align-items:center">${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
+    <div style="flex:1"><div class="between"><h2 style="margin:0">${esc(c.name)||'Sans nom'}</h2>${first&&chars.length>1?'<span class="pill new">Reprendre</span>':''}</div>
+    <div class="muted">${esc(seqName(c))} · Séquence ${seqOf(c)} · ${esc((ORIGINS[c.origin]||{}).n||'')}</div><div class="muted">${esc(c.player)}</div></div></div>${mini}</div>`;
+}
+function exportChars(){
+  if(!chars.length){toast('Aucun personnage à sauvegarder.','bad');return}
+  const blob=new Blob([JSON.stringify({app:'lotm2',v:1,chars},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='anormalite-personnages.json';
+  document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},2500);toast('Fichier de sauvegarde créé.','ok');
+}
+function importChars(inp){
+  const f=inp.files&&inp.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{
+    const j=JSON.parse(r.result),arr=Array.isArray(j)?j:j.chars;if(!Array.isArray(arr))throw 0;
+    let n=0;arr.forEach(c=>{if(!c||!c.base)return;c=normChar(c);if(chars.some(x=>x.id===c.id))c.id='c'+Date.now()+'_'+n;chars.push(c);n++});
+    save();toast(n+' personnage(s) importé(s).','ok');home();
+  }catch(e){toast('Fichier invalide.','bad')}};
+  r.readAsText(f);inp.value='';
+}
+function home(){
+  view='home';curId=null;clearInterval(ltTimer);stageDispose();
+  let h=`<div class="hero"><div class="logo">${LOGO}</div><h1>Chroniques de l'Anormalité</h1><div class="tag">Sous l'Œil Sanglant de la Lune</div><div class="quote" id="hq"></div></div>`;
+  h+=cloudHome();
+  if(!chars.length)h+=`<div class="card muted" style="text-align:center">Aucun personnage pour l'instant.<br>Bois ta première Potion.</div>`;
+  else{h+=`<h3 style="margin:16px 4px 0">Tes Transcendants</h3>`;
+    const arr=[...chars].sort((a,b)=>(b.lastOpen||0)-(a.lastOpen||0));
+    arr.forEach((c,i)=>{h+=charCard(c,i===0)})}
+  h+=`<div class="hfoot"><div class="row"><button class="sm" onclick="exportChars()">⬇ Sauvegarder mes personnages</button><button class="sm" onclick="document.getElementById('impf').click()">⬆ Importer</button><input id="impf" type="file" accept=".json,application/json" style="display:none" onchange="importChars(this)"></div><small>Chroniques de l'Anormalité · jeu privé entre amis</small></div>`;
+  h+=`<div class="fab"><button class="pri" onclick="newChar()">+ Nouveau Transcendant</button></div>`;
+  document.getElementById('app').innerHTML=h;applyFx();homeQuote();
+  if(user&&hasCloud())loadSessions();
+}
+
+/* --- ambiance de tension : événements surprise (Corruption ≥ 50) --- */
+let tensionT=null;
+const TWORDS=['Derrière toi.','Il t\'a vu.','Ne te retourne pas.','Tu as entendu ?','Ce n\'est pas ta voix.','Il est déjà là.','Ferme les yeux.'];
+function tensionSched(sl){
+  clearTimeout(tensionT);
+  if(!fxOn||sl<2)return;
+  const r=sl===2?[40000,95000]:[20000,55000];
+  tensionT=setTimeout(()=>{tensionEvent(sl);tensionSched(sl)},r[0]+Math.random()*(r[1]-r[0]));
+}
+function tensionEvent(sl,n){
+  if(!fxOn||document.hidden||view!=='sheet'||(typeof ovOpen==='function'&&ovOpen()))return;
+  const b=document.body,pulse=(cls,ms)=>{b.classList.remove(cls);void b.offsetWidth;b.classList.add(cls);setTimeout(()=>b.classList.remove(cls),ms)};
+  const vib=p=>{try{if(navigator.vibrate)navigator.vibrate(p)}catch(e){}};
+  const ev=[
+    ()=>pulse('tflick',1000),
+    ()=>{pulse('theart',3500);vib([60,140,60,600,60,140,60])},
+    ()=>{const e=document.createElement('div');e.className='tshadow';document.body.appendChild(e);setTimeout(()=>e.remove(),2800)},
+    ()=>{pulse('tglitch',450);vib([40,30,40])},
+    ()=>{const e=document.createElement('div');e.className='teyes';e.innerHTML='<i></i><i></i>';
+      const side=Math.random();e.style.left=(side<.5?4+Math.random()*14:78+Math.random()*14)+'%';e.style.top=(20+Math.random()*60)+'%';
+      document.body.appendChild(e);setTimeout(()=>e.remove(),3400)},
+    ()=>{const w=document.getElementById('whisp');if(!w)return;const e=document.createElement('div');e.className='wh red';e.textContent=TWORDS[Math.floor(Math.random()*TWORDS.length)];
+      e.style.left=(8+Math.random()*40)+'%';e.style.top=(15+Math.random()*60)+'%';w.appendChild(e);setTimeout(()=>e.remove(),3400)}
+  ];
+  ev[n!=null?n:Math.floor(Math.random()*ev.length)]();
 }
 
 /* ===================== MULTIJOUEUR : COMPTE, PARTIES, GARDIEN ===================== */
