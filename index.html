@@ -1124,7 +1124,6 @@ function tabJeu(c,d){
   const volEff=d.vol+d.corMal-(c.origin==='heir'?15:0)+(c.origin==='trans'?20:0);
   return`<div class="party" id="party">${partyInner(c,d)}</div>
   ${c.cor>=100?'<div class="card" style="border-color:#c0392b;text-align:center;color:#ff7a7a"><b>☠ PERTE DE CONTRÔLE</b><div class="muted">Ton corps mute en monstre : ton Gardien décide de la suite. Désigne l\'allié que tu protèges avec ton dernier souffle d\'humanité.</div></div>':''}
-  ${c.undoRise?`<div class="card" style="border-color:#d8b26a"><div class="between"><div><b>Montée de Séquence effectuée</b><div class="muted">Une erreur ? Tu peux revenir en arrière (disparaît dès que tu ajoutes un point de Digestion).</div></div><button class="dng" onclick="undoRise()">Annuler la montée</button></div></div>`:''}
   ${c.hp<=0?`<div class="card" style="border-color:#c0392b"><b style="color:#ff7a7a">À 0 PV : mourant</b><div class="muted">Jet de Résistance à chaque tour ; trois échecs cumulés = mort. Premiers soins (Médecine) : stabilisé à 1 PV.</div><div class="row" style="margin-top:8px"><button onclick="rollSk('Résistance')">Jet de Résistance</button><button onclick="rollSk('Médecine')">Jet de Médecine</button></div></div>`:''}
   <div class="card row" style="align-items:center">
     ${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
