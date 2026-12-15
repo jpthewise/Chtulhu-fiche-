@@ -1338,7 +1338,8 @@ function tabPow(c,d){
     <div class="chips" style="margin-top:8px"><button class="chip ${rit.sym?'on':''}" onclick="rit.sym^=1;sheet()">+10 symbolisme</button><button class="chip ${rit.herm?'on':''}" onclick="rit.herm^=1;sheet()">+10 Hermès Ancien récité</button><button class="chip ${rit.mat?'on':''}" onclick="rit.mat^=1;sheet()">+10 matériel adapté</button></div>
     <div class="chips" style="margin-top:8px">${T.map((x,i)=>`<button class="chip ${rit.tg===i?'on':''}" onclick="rit.tg=${i};sheet()">${x}</button>`).join('')}</div>
     <div class="chips" style="margin-top:8px">${[[2,'Mineur 2'],[4,'Modéré 4'],[8,'Majeur 8']].map(x=>`<button class="chip ${rit.sz===x[0]?'on':''}" onclick="rit.sz=${x[0]};sheet()">${x[1]} Énergie</button>`).join('')}</div>
-    <button class="pri" style="margin-top:10px;width:100%" onclick="doRitual()">Lancer le rituel (${Math.max(1,Math.min(99,rt))} %, −${rit.sz} Énergie)</button>
+    <button style="margin-top:10px;width:100%" onclick="ritIdeas()">💡 Idées de rituels (${RITUELS.length} modèles)</button>
+    <button class="pri" style="margin-top:8px;width:100%" onclick="doRitual()">Lancer le rituel (${Math.max(1,Math.min(99,rt))} %, −${rit.sz} Énergie)</button>
     <div class="muted" style="margin-top:6px">Rituel raté : +1d6 Corruption · échec abyssal (00) : +2d6 et une entité répond.</div></div>`;
   return h;
 }
@@ -1725,6 +1726,60 @@ function bkRefresh(){
   const list=secs.map((s,i)=>({t:s[0],h:s[1],i,gm:gm&&i>=BOOK_P.length})).filter(s=>!q||s.t.toLowerCase().includes(q)||s.h.toLowerCase().includes(q));
   const e=document.getElementById('bklist');if(e)e.innerHTML=bkList(list,!!q);
 }
+
+
+/* ===== Idées de rituels (modèles d'inspiration) ===== */
+const RIT_TG=['Dieu orthodoxe','Soi-même / concept','Entité inconnue'];
+const RIT_SZ={2:'Mineur',4:'Modéré',8:'Majeur'};
+const RITUELS=[
+// [nom, catégorie, énergie, cible, intention, symbolisme, matériel, hermès]
+['Cercle de Veille','Protection',2,0,'Être averti si quelqu\'un franchit le seuil pendant la nuit.','Tendre un fil de sel et de clochettes devant chaque ouverture : le fil « entend » pour toi.','Sel, trois clochettes, fil blanc.','Prière à ton dieu de veiller sur le sommeil.'],
+['Sceau de Nuit Calme','Protection',2,0,'Dormir sans cauchemar ni intrusion dans les rêves.','Dessiner une lune fermée sur l\'oreiller : la porte du rêve se verrouille.','Craie blanche, lavande, une bougie éteinte avant minuit.','Demander à la Nuit Éternelle de garder les rêveurs.'],
+['Bénédiction de l\'Arme','Protection',4,0,'Rendre une arme efficace contre les créatures spirituelles, le temps d\'une scène.','Essuyer la lame (ou le canon) avec un linge trempé d\'eau bénite : on lave le mal.','Eau bénite, linge de lin, huile de lavande pure.','Invoquer la protection du dieu sur celui qui frappe. Effet suggéré : +2 aux dégâts contre créatures spirituelles.'],
+['Cercle d\'Exil','Protection',8,0,'Repousser un esprit hostile hors d\'un lieu ou le sceller dans une pièce.','Tracer un cercle sans interruption autour de la zone, puis le « fermer » avec la main : la porte se ferme.','Poudre d\'obsidienne, quatre bougies, sel, craie.','Longue prière de bannissement, répétée trois fois.'],
+['Sceau de Réclusion','Protection',8,0,'Sceller un artefact ou une entité faible pour qu\'il ne nuise plus.','Envelopper l\'objet dans un tissu marqué de symboles, puis le « coudre » avec un fil rituel.','Tissu noir, fil rouge, cire, boîte de plomb ou de bois bénit.','Texte de scellement en Hermès Ancien, un verset par nœud.'],
+['Veillée de l\'Ancre','Protection',2,0,'Renforcer ton Ancre avant une épreuve : retrouver qui tu es.','Tenir l\'Ancre en main, réciter ton nom et ce que tu protèges, éteindre une bougie à chaque nom. Effet suggéré : bonus à un jet de Volonté cette nuit.','Ton Ancre, une bougie par proche.','Serment de rester soi-même.'],
+['Eau Bénie de Fortune','Purification',4,0,'Purifier un objet ou un lieu marqué par une présence mauvaise.','Verser l\'eau en cercle autour de l\'objet, de l\'extérieur vers le centre : le mal est « rincé » vers le bas.','Eau bénite, sel, herbes rares, linge blanc.','Demander au dieu de laver ce qui a été souillé.'],
+['Lavement de l\'Ombre','Purification',4,0,'Retirer une malédiction mineure ou une marque spirituelle faible.','Laver la partie marquée avec une eau où l\'on a brûlé l\'image de la marque : la marque part avec la cendre.','Eau, cendre du dessin de la marque, huile de lavande.','Prière de pardon et de délivrance.'],
+['Apaisement des Blessures','Soin',4,0,'Soulager une blessure ou un malaise sans magie visible.','Passer trois fois un fil de laine sur la plaie, puis le brûler : la douleur part avec la fumée. Effet laissé au Gardien (ex. 1d6 PV).','Fil de laine, herbes rares, flamme de bougie.','Demander au dieu de la vie de rendre la force.'],
+['Miroir de Vérité','Divination',2,0,'Savoir si la personne devant toi ment.','Poser un bol d\'eau noire entre vous : si l\'eau tremble, la parole est fausse.','Bol d\'eau, goutte d\'encre, bougie.','Invoquer un dieu qui aime la vérité.'],
+['Cendres du Passé','Divination',2,0,'Voir un fragment de ce qui s\'est passé dans une pièce.','Brûler une feuille de papier au centre de la pièce : la fumée dessine les souvenirs.','Papier vierge, braises, poudre d\'obsidienne.','Demander au dieu de rappeler ce que les murs ont vu.'],
+['Pendule du Perdu','Divination',2,0,'Retrouver un objet ou une personne perdue.','Faire pendre un fil lesté au-dessus d\'une carte : il tire vers l\'endroit où se trouve ce qui est cherché.','Fil, pendule de cuivre, carte de la ville, objet appartenant au disparu.','Prière du chercheur.'],
+['Lecture des Os','Divination',2,0,'Savoir si un chemin ou une direction cache un danger.','Jeter des osselets sur une pierre plate : plus ils s\'éparpillent, plus la route est dangereuse.','Osselets, pierre plate, cercle de craie.','Demander au dieu de montrer le piège.'],
+['Rêve Prophétique','Divination',4,0,'Obtenir en rêve la réponse à une question précise.','Écrire la question sur un papier glissé sous l\'oreiller, boire une infusion calmante avant de dormir.','Infusion, papier, bougie de cire d\'abeille.','Se confier à la Nuit Éternelle. La réponse est symbolique : au Gardien de la rendre cryptique.'],
+['Écho du Mort','Divination',4,0,'Poser jusqu\'à trois questions à un défunt récent.','Poser une pièce sur sa bouche et allumer une bougie à sa tête : tant qu\'elle brûle, il peut répondre. Brûler le corps ensuite.','Pièce de cuivre, bougie, eau bénite, rituel funéraire.','Prière funéraire. Le défunt ne répond qu\'aux questions auxquelles il peut savoir.'],
+['Chandelle du Messager','Communication',2,0,'Transmettre un court message à un proche, à distance.','Parler à la flamme d\'une bougie en nommant le destinataire : la flamme de l\'autre bougie tremble puis dit le message.','Deux bougies de la même cire, une mèche tressée.','Invoquer le dieu qui porte les voix.'],
+['Serment de Sang','Social',4,0,'Sceller un contrat : celui qui le brise subit une malédiction mineure.','Signer du bout du doigt une goutte de sang sur deux copies, puis brûler une copie : le serment est « avalé ».','Papier, sang, cire, deux témoins.','Les clauses doivent être claires. Le Gardien décide de la sanction.'],
+['Clé des Serrures Closes','Mouvement',2,0,'Ouvrir une serrure ou une porte scellée par le mystique.','Faire tourner une clé imaginaire dans l\'air en récitant le nom de la porte.','Clé de cuivre, huile, un peu de poussière du seuil.','Demander au dieu d\'ouvrir ce qui est fermé par erreur.'],
+['Brume des Pas','Mouvement',4,0,'Effacer tes traces et ton odeur pour échapper à une poursuite.','Verser de l\'eau en spirale sur le chemin parcouru en reculant : la route « oublie ».','Eau, poudre de craie, cendre de lavande.','Prière de discrétion.'],
+['Bénédiction du Voyage','Mouvement',2,0,'Que le voyage soit sans accident ni mauvaise rencontre.','Nouer un ruban sur le bagage : chaque nœud est une étape sûre.','Ruban, un grain de sel par étape.','Demander la protection du dieu sur la route.'],
+['Appel à la Fortune','Soi-même',2,1,'Attirer un peu de chance pour un instant précis.','Mettre une pièce sous la langue en pensant à l\'instant voulu : la chance est « avancée ». Peut coûter 1d4 Corruption.','Une pièce chanceuse.','Prière à soi-même. Dangereux car aucune divinité ne répond.'],
+['Voile de l\'Oubli','Soi-même',4,1,'Faire oublier une minute à un témoin.','Passer la main devant ses yeux à l\'envers du sablier : le temps « recule » pour lui.','Petit sablier, ruban noir.','Récit inversé du moment à effacer. Peut coûter 1d4 Corruption.'],
+['Cercle de Rappel','Soi-même',4,1,'Retrouver un souvenir oublié ou volé.','Reconstituer l\'objet ou le lieu du souvenir et s\'y asseoir les yeux fermés, en se racontant l\'histoire à voix haute.','Objet lié au souvenir, bougie, carnet.','Le souvenir revient par fragments. Peut coûter 1d4 Corruption.'],
+['Pacte d\'Endurance','Soi-même',4,1,'Ignorer la fatigue et la douleur pendant une scène.','Faire trois nœuds à une corde puis les défaire un à un quand l\'effet prend fin : la fatigue se rembourse.','Corde, cire rouge.','Tu reçois le « prêt » du corps. Au Gardien de décider du coût du remboursement.'],
+['Maléfice du Faux Pas','Malédiction',4,1,'Faire trébucher la chance d\'un adversaire pendant une scène.','Briser une aiguille sur une image de la cible en citant son nom : la chance se casse.','Aiguille, image de la cible, fil noir.','Rituel dangereux : le Gardien peut demander 1d4 Corruption pour la mauvaise intention.'],
+['Offrande à l\'Inconnu','Interdit',8,2,'Demander un savoir interdit à une entité sans nom.','Verser du sang sur un cercle brisé et prononcer la question sans jamais la finir.','Sang, cire noire, miroir couvert.','Sur échec : 2d6 Corruption. À ne proposer qu\'aux joueurs qui l\'assument.']
+];
+const RIT_CATS=['Tous',...new Set(RITUELS.map(r=>r[1]))];
+let ritCat='Tous';
+function ritCard(r,i,use){
+  return `<div class="card" style="margin:8px 0;text-align:left"><div class="between"><b style="font-family:Cinzel,Georgia,serif">${r[0]}</b><span class="pill">${RIT_SZ[r[2]]} · ${r[2]} Énergie</span></div>
+  <div class="muted" style="margin:4px 0">${r[1]} · cible : ${RIT_TG[r[3]]}</div>
+  <div><b>Intention :</b> ${r[4]}</div><div><b>Symbolisme :</b> ${r[5]}</div><div><b>Matériel :</b> ${r[6]}</div><div><b>Hermès Ancien :</b> ${r[7]}</div>
+  ${use?`<button class="pri" style="width:100%;margin-top:8px" onclick="ritUse(${i})">Utiliser ce modèle</button>`:''}</div>`;
+}
+function ritIdeas(){
+  const list=RITUELS.map((r,i)=>[r,i]).filter(x=>ritCat==='Tous'||x[0][1]===ritCat);
+  openOv(`<h2>Idées de rituels</h2><div class="muted" style="text-align:left">${RITUELS.length} modèles pour t'inspirer. Les effets sont des suggestions : le Gardien a le dernier mot. Invente les tiens avec la Règle des Trois Éléments.</div>
+  <div class="chips" style="margin:8px 0">${RIT_CATS.map(x=>`<button class="chip ${ritCat===x?'on':''}" onclick="ritCat='${x}';ritIdeas()">${x}</button>`).join('')}</div>
+  <div style="max-height:52vh;overflow:auto">${list.map(x=>ritCard(x[0],x[1],true)).join('')}</div>
+  <button style="margin-top:10px;width:100%" onclick="closeOv()">Fermer</button>`);
+}
+function ritUse(i){
+  const r=RITUELS[i];rit.sz=r[2];rit.tg=r[3];rit.sym=1;rit.mat=1;rit.herm=0;
+  closeOv();setTimeout(()=>{sheet();toast(`Modèle « ${r[0]} » chargé. Bonus symbolisme et matériel appliqués : ajoute Hermès Ancien si tu le récites.`,'ok')},120);
+}
+BOOK_P.push(['Idées de rituels',pp('Modèles pour t\'inspirer. Chaque rituel suit la Règle des Trois Éléments (Intention, Symbolisme, Cible). Les effets sont des suggestions : le Gardien décide.')+RIT_CATS.slice(1).map(cat=>pp('<b>— '+cat+' —</b>')+RITUELS.filter(r=>r[1]===cat).map(r=>ritCard(r,0,false)).join('')).join('')]);
 
 /* ===================== PORTRAITS PRÉ-TIRÉS ===================== */
 function portraitSvg(o){
