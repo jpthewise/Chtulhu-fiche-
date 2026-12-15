@@ -1077,8 +1077,8 @@ function sheet(){
   clearInterval(ltTimer);
   const d=derive(c);
   let h=`<div class="between top"><button class="sm" onclick="home()">←</button><div class="ttl">CHRONIQUES DE <b>L'ANORMALITÉ</b></div><span class="between" style="gap:6px">${pillHtml()}<button class="sm" onclick="editMenu()">⚙</button></span></div>`;
-  h+=tab==='jeu'?tabJeu(c,d):tab==='fiche'?tabFiche(c,d):tab==='pow'?tabPow(c,d):tab==='comp'?tabComp(c):tab==='book'?tabBook():tabJournal(c);
-  h+=`<div class="nav"><div class="navin">${[['jeu','🎲','Jeu'],['fiche','📜','Fiche'],['pow','👁','Pouvoirs'],['comp','⚔','Compét.'],['book','📖','Livre'],['journal','🕮','Journal']].map(x=>`<button class="${tab===x[0]?'on':''}" onclick="setTab('${x[0]}')"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div></div>`;
+  h+=tab==='jeu'?tabJeu(c,d):tab==='fiche'?tabFiche(c,d):tab==='pow'?tabPow(c,d):tab==='comp'?tabComp(c):tab==='rit'?tabRit(c,d):tab==='book'?tabBook():tabJournal(c);
+  h+=`<div class="nav"><div class="navin">${[['jeu','🎲','Jeu'],['fiche','📜','Fiche'],['pow','👁','Pouvoirs'],['comp','⚔','Compét.'],['rit','🕯','Rituels'],['book','📖','Livre'],['journal','🕮','Journal']].map(x=>`<button class="${tab===x[0]?'on':''}" onclick="setTab('${x[0]}')"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div></div>`;
   document.getElementById('app').innerHTML=h;
   applyFx();
   if(tab==='jeu')initIdle();
@@ -1318,15 +1318,6 @@ function tabPow(c,d){
     <div style="margin-top:6px"><b>Moments de Digestion :</b> <span class="muted">${P.mom}</span></div>
     <div class="muted" style="margin-top:8px">Contradiction mineure : avertissement. Répétée : Volonté −20 % ou +1d4 Corruption. Majeure : +1d6 Corruption et −1 point de Digestion.</div></div>`;
   if(nxt)h+=`<div class="card"><h3>Prochaine Séquence</h3><div class="muted" style="margin-top:6px"><b>${nxt.n}</b> — ${nxt.role}<br>Pouvoirs : ${nxt.pw.map(x=>x[0]).join(' · ')}</div></div>`;
-  const rb=Math.min(30,(rit.sym+rit.herm+rit.mat)*10),rt=skillVal('Rituels Mystiques',c)+rb+(rit.tg===1?-20:0);
-  const T=['Dieu orthodoxe (sûr, limité)','Soi-même / concept abstrait (−20 %, +1d4 Corruption)','Entité inconnue (échec : +2d6 Corruption)'];
-  h+=`<div class="card"><h3>Rituel</h3><div class="muted">Règle des Trois Éléments : Intention (précise), Symbolisme (l'action symbolise le résultat), Cible. Recette, ingrédients et 10 à 20 minutes de préparation.</div>
-    <div class="chips" style="margin-top:8px"><button class="chip ${rit.sym?'on':''}" onclick="rit.sym^=1;sheet()">+10 symbolisme</button><button class="chip ${rit.herm?'on':''}" onclick="rit.herm^=1;sheet()">+10 Hermès Ancien récité</button><button class="chip ${rit.mat?'on':''}" onclick="rit.mat^=1;sheet()">+10 matériel adapté</button></div>
-    <div class="chips" style="margin-top:8px">${T.map((x,i)=>`<button class="chip ${rit.tg===i?'on':''}" onclick="rit.tg=${i};sheet()">${x}</button>`).join('')}</div>
-    <div class="chips" style="margin-top:8px">${[[2,'Mineur 2'],[4,'Modéré 4'],[8,'Majeur 8']].map(x=>`<button class="chip ${rit.sz===x[0]?'on':''}" onclick="rit.sz=${x[0]};sheet()">${x[1]} Énergie</button>`).join('')}</div>
-    <button style="margin-top:10px;width:100%" onclick="ritIdeas()">💡 Idées de rituels (${RITUELS.length} modèles)</button>
-    <button class="pri" style="margin-top:8px;width:100%" onclick="doRitual()">Lancer le rituel (${Math.max(1,Math.min(99,rt))} %, −${rit.sz} Énergie)</button>
-    <div class="muted" style="margin-top:6px">Rituel raté : +1d6 Corruption · échec abyssal (00) : +2d6 et une entité répond.</div></div>`;
   return h;
 }
 function doRitual(){
@@ -1755,16 +1746,26 @@ function ritCard(r,i,use){
   <div><b>Intention :</b> ${r[4]}</div><div><b>Symbolisme :</b> ${r[5]}</div><div><b>Matériel :</b> ${r[6]}</div><div><b>Hermès Ancien :</b> ${r[7]}</div>
   ${use?`<button class="pri" style="width:100%;margin-top:8px" onclick="ritUse(${i})">Utiliser ce modèle</button>`:''}</div>`;
 }
-function ritIdeas(){
-  const list=RITUELS.map((r,i)=>[r,i]).filter(x=>ritCat==='Tous'||x[0][1]===ritCat);
-  openOv(`<h2>Idées de rituels</h2><div class="muted" style="text-align:left">${RITUELS.length} modèles pour t'inspirer. Les effets sont des suggestions : le Gardien a le dernier mot. Invente les tiens avec la Règle des Trois Éléments.</div>
-  <div class="chips" style="margin:8px 0">${RIT_CATS.map(x=>`<button class="chip ${ritCat===x?'on':''}" onclick="ritCat='${x}';ritIdeas()">${x}</button>`).join('')}</div>
-  <div style="max-height:52vh;overflow:auto">${list.map(x=>ritCard(x[0],x[1],true)).join('')}</div>
-  <button style="margin-top:10px;width:100%" onclick="closeOv()">Fermer</button>`);
+function tabRit(c,d){
+  let h='';
+  const rb=Math.min(30,(rit.sym+rit.herm+rit.mat)*10),rt=skillVal('Rituels Mystiques',c)+rb+(rit.tg===1?-20:0);
+  const T=['Dieu orthodoxe (sûr, limité)','Soi-même / concept abstrait (−20 %, +1d4 Corruption)','Entité inconnue (échec : +2d6 Corruption)'];
+  h+=`<div class="card"><h3>Rituel</h3><div class="muted">Règle des Trois Éléments : Intention (précise), Symbolisme (l'action symbolise le résultat), Cible. Recette, ingrédients et 10 à 20 minutes de préparation.</div>
+    <div class="chips" style="margin-top:8px"><button class="chip ${rit.sym?'on':''}" onclick="rit.sym^=1;sheet()">+10 symbolisme</button><button class="chip ${rit.herm?'on':''}" onclick="rit.herm^=1;sheet()">+10 Hermès Ancien récité</button><button class="chip ${rit.mat?'on':''}" onclick="rit.mat^=1;sheet()">+10 matériel adapté</button></div>
+    <div class="chips" style="margin-top:8px">${T.map((x,i)=>`<button class="chip ${rit.tg===i?'on':''}" onclick="rit.tg=${i};sheet()">${x}</button>`).join('')}</div>
+    <div class="chips" style="margin-top:8px">${[[2,'Mineur 2'],[4,'Modéré 4'],[8,'Majeur 8']].map(x=>`<button class="chip ${rit.sz===x[0]?'on':''}" onclick="rit.sz=${x[0]};sheet()">${x[1]} Énergie</button>`).join('')}</div>
+    <button class="pri" style="margin-top:8px;width:100%" onclick="doRitual()">Lancer le rituel (${Math.max(1,Math.min(99,rt))} %, −${rit.sz} Énergie)</button>
+    <div class="muted" style="margin-top:6px">Rituel raté : +1d6 Corruption · échec abyssal (00) : +2d6 et une entité répond.</div></div>`;
+
+  const list=RITUELS.map((x,i)=>[x,i]).filter(x=>ritCat==='Tous'||x[0][1]===ritCat);
+  h+=`<div class="card"><h3>Idées de rituels</h3><div class="muted" style="text-align:left">${RITUELS.length} modèles pour t'inspirer. Les effets sont des suggestions : le Gardien a le dernier mot. Invente les tiens avec la Règle des Trois Éléments.</div>
+  <div class="chips" style="margin:8px 0">${RIT_CATS.map(x=>`<button class="chip ${ritCat===x?'on':''}" onclick="ritCat='${x}';sheet()">${x}</button>`).join('')}</div></div>`;
+  h+=list.map(x=>ritCard(x[0],x[1],true)).join('');
+  return h;
 }
 function ritUse(i){
   const r=RITUELS[i];rit.sz=r[2];rit.tg=r[3];rit.sym=1;rit.mat=1;rit.herm=0;
-  closeOv();setTimeout(()=>{sheet();toast(`Modèle « ${r[0]} » chargé. Bonus symbolisme et matériel appliqués : ajoute Hermès Ancien si tu le récites.`,'ok')},120);
+  window.scrollTo(0,0);sheet();toast(`Modèle « ${r[0]} » chargé. Bonus symbolisme et matériel appliqués : ajoute Hermès Ancien si tu le récites.`,'ok');
 }
 BOOK_P.push(['Idées de rituels',pp('Modèles pour t\'inspirer. Chaque rituel suit la Règle des Trois Éléments (Intention, Symbolisme, Cible). Les effets sont des suggestions : le Gardien décide.')+RIT_CATS.slice(1).map(cat=>pp('<b>— '+cat+' —</b>')+RITUELS.filter(r=>r[1]===cat).map(r=>ritCard(r,0,false)).join('')).join('')]);
 
@@ -1905,6 +1906,9 @@ const QUOTES=['La Potion ne te rend pas plus fort. Elle te rend plus proche.','T
 .hfoot{margin:18px 0 90px;text-align:center}
 .hfoot .row{justify-content:center;flex-wrap:wrap}
 .hfoot small{display:block;margin-top:10px;color:#7d7390;font-size:11px}
+/* barre du bas à 7 onglets */
+.navin button{font-size:10px;padding:8px 0 9px}
+.navin button span{font-size:20px}
 /* flashs plus lents et plus doux */
 @keyframes flslow{0%{opacity:0}14%{opacity:1}100%{opacity:0}}
 #flash.sanloss{background:radial-gradient(circle,rgba(120,60,200,.12),rgba(120,60,200,.65));animation:flslow 2.8s ease-in-out}
