@@ -1120,8 +1120,6 @@ function tabJeu(c,d){
   </div>
   ${dicePanel()}
   ${sess?`<div class="card"><h3>Jets de la table</h3><div class="log" id="feed">${feedHtml(6)}</div></div>`:''}
-  <div class="card"><h3>Raccourcis</h3>${favs.length?`<div class="chips" style="margin-top:8px">${favs.map(n=>`<button class="chip fav" onclick="rollSk('${n}')">${n} <b>${skillVal(n,c)}</b></button>`).join('')}</div>`:`<div class="muted" style="margin-top:6px">Touche l'étoile ☆ d'une compétence dans l'onglet Compétences pour l'ajouter ici.</div>`}
-    <button style="margin-top:10px;width:100%" onclick="setTab('comp')">Ouvrir les compétences ⚔</button></div>
   <div class="card cor"><h3 style="text-align:center;color:${c.cor>=50?'#ff7a7a':'var(--gold)'}">⚠ Corruption — ${c.cor} / 100</h3>
     ${corGauge(c.cor,d.corMin)}
     <div class="corticks"><span style="left:0">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%">100</span></div>
