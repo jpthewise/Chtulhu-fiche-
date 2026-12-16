@@ -1,4 +1,4 @@
-const CACHE = 'lotm2-v2';
+const CACHE = 'lotm2-v3';
 const FILES = ['./', './index.html', './manifest.json', './icon.svg', './icon-192.png', './icon-512.png', './three.min.js'];
 
 self.addEventListener('install', e => {
