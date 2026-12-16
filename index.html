@@ -891,19 +891,28 @@ const profOf=c=>{const a=baseProf(c);(c.extra||[]).forEach(x=>{if(!a.includes(x)
 const fmt=n=>Number.isInteger(n)?String(n):String(Math.round(n*10)/10).replace('.',',');
 
 /* ===================== CRÉATION ===================== */
+const DRAFT='lotm2_draft';
+function wizSave(){try{if(W)localStorage.setItem(DRAFT,JSON.stringify(W))}catch(e){}}
+function draftGet(){try{const d=JSON.parse(localStorage.getItem(DRAFT)||'null');return d&&d.c&&d.c.id?d:null}catch(e){return null}}
+function draftClear(){try{localStorage.removeItem(DRAFT)}catch(e){}}
+function wizQuit(){wizSave();toast('Création gardée : tu pourras la reprendre depuis l\'accueil.','ok');W=null;home()}
+function wizResume(){const d=draftGet();if(!d)return;W=d;view='wiz';renderWiz();applyFx()}
+function wizDrop(){if(!confirm('Abandonner cette création ?'))return;draftClear();home()}
 function newChar(){
+  const dr=draftGet();if(dr&&(dr.c.name||dr.step>0)&&!confirm('Une création est en cours. La remplacer par une nouvelle ?'))return;draftClear();
   W={step:0,c:{id:'c'+Date.now(),name:'',player:'',age:25,img:'',concept:'',origin:'',base:{},rerolled:false,past:'',job:'',prof:[],extra:[],pts:{},path:'',heirPath:'harmonie',anchorType:'Une personne',anchor:'',seq:9,hpBonus:0,hp:0,spi:0,cor:0,digest:0,destin:0,fate:0,digScen:0,ancreUsed:0,allyUsed:0,armor:0,l:0,s:0,d:0,equip:'',lang:'',occultObj:'',notes:'',log:[],fav:{}}};
   view='wiz';renderWiz();applyFx();
 }
 const STEPS=['Concept','Piliers','Attributs','Ancre','Histoire','Compétences','Origine','Voie','Résumé'];
 const SID=['concept','pil','attr','anchor','hist','skills','origin','path','sum'];
 function wizHead(){
-  return`<div class="between"><button class="sm" onclick="home()">✕</button><h2 style="margin:0">${STEPS[W.step]}</h2><span class="pill">${W.step+1}/${STEPS.length}</span></div>
+  return`<div class="between"><button class="sm" onclick="wizQuit()">✕</button><h2 style="margin:0">${STEPS[W.step]}</h2><span class="pill">${W.step+1}/${STEPS.length}</span></div>
   <div class="steps">${STEPS.map((_,i)=>`<i class="${i<=W.step?'on':''}"></i>`).join('')}</div>`;
 }
 const pickCard=(sel,onclick,title,sub,body)=>`<div class="card pick ${sel?'sel':''}" onclick="${onclick}"><div class="between"><h2 style="margin:0">${title}</h2>${sel?'<span class="pill live">choisi</span>':''}</div><div class="muted">${sub||''}</div>${body||''}</div>`;
 const spent=c=>Object.values(c.pts||{}).reduce((a,b)=>a+b,0);
 function renderWiz(){
+  if(!W||view!=="wiz")return;
   const c=W.c;let h=wizHead(),ok=true;
   const id=SID[W.step],s=W.step;
   if(id==='concept'){
@@ -976,15 +985,26 @@ function renderWiz(){
     h+=`<div class="muted" style="margin:8px 0">Voici ce que tes six Piliers donnent. Rien à régler : tout est calculé pour toi.</div><div class="card"><div class="grid" style="grid-template-columns:repeat(3,1fr)">${PIL.map(k=>`<div class="stat"><small>${PILN[k]}</small><b>${c.base[k]}</b></div>`).join('')}</div></div>
     <div class="card"><div class="grid" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><small>Points de vie</small><b>${d.hpMax}</b></div><div class="stat"><small>Énergie</small><b>${d.spiMax}</b></div><div class="stat"><small>Volonté</small><b>${d.vol}</b></div><div class="stat"><small>Initiative</small><b>${d.init}</b></div></div><div class="muted" style="margin-top:8px">Bonus de dégâts : ${d.db} · Ces valeurs peuvent bouger d'un cran selon ton Origine et ton gagne-pain.</div></div>`;
   }else{
-    const d=derive(c),P=PATHS[c.path],j=JOBS[c.job];
-    h+=`<div class="card row" style="align-items:flex-start">${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
-      <div style="flex:1"><h2 style="margin:0">${esc(c.name)}</h2><div class="muted">${P.n} · Séquence 9 · ${ORIGINS[c.origin].n}</div><div class="muted">${PASTS[c.past].n} · ${j.n} · ${c.age} ans</div><div class="muted">Ancre : ${esc(c.anchor)}</div></div></div>
-      <div class="card"><div class="grid" style="grid-template-columns:repeat(3,1fr)">${PIL.map(k=>`<div class="stat"><small>${PILN[k]}</small><b>${c.base[k]}</b></div>`).join('')}</div>
-      <div class="muted" style="margin-top:10px">PV ${d.hpMax} · Énergie ${d.spiMax} · Volonté ${d.vol} · Initiative ${d.init} · Dégâts ${d.db}<br>Argent : ${j.l} £ · ${j.eq}</div></div>
-      <div class="muted">Check-list : 6 Piliers ✔ dérivés ✔ origine ✔ 8 compétences à 40 % ✔ 100 points (${100-spent(c)} restants) ✔ occultes à 30 % ✔ pouvoirs de la Séquence 9 ✔ nom et Ancre ✔</div>`;
+    const d=derive(c),P=PATHS[c.path],j=JOBS[c.job],O=ORIGINS[c.origin];
+    const cor=c.origin==='human'?12:c.origin==='trans'?10:0;
+    let sn='';try{sn=seqName(c)}catch(e){sn=P.n}
+    h+=`<div class="card sumhero"><div class="sumaura"></div>
+      ${c.img?`<img class="avatar sumav" src="${c.img}">`:`<div class="avatar ph sumav">?</div>`}
+      <div class="sumname">${esc(c.name)}</div>
+      <div class="muted" style="text-align:center">${esc(sn)} · Séquence 9 · ${O.n}</div>
+      <div class="muted" style="text-align:center">${PASTS[c.past].n} · ${j.n} · ${c.age} ans</div>
+      <div class="sumquote">« ${P.philo} »</div>
+      <div class="sumpil">${PIL.map(k=>`<div><small>${PILN[k].slice(0,3).toUpperCase()}</small><b>${c.base[k]}</b></div>`).join('')}</div>
+      <div class="sumvit"><span>❤ PV <b>${d.hpMax}</b></span><span>✦ Énergie <b>${d.spiMax}</b></span><span>🧠 Volonté <b>${d.vol}</b></span><span>⚡ Init. <b>${d.init}</b></span></div>
+      <div class="muted" style="text-align:center;margin-top:10px">⚓ Ancre : <b>${esc(c.anchor)}</b>${c.motiv?'<br>🕯 '+esc(c.motiv):''}</div></div>
+    <div class="card"><h3>Ce que la Potion va t'apporter</h3><ul class="pl">${P.pw.slice(0,3).map(x=>`<li><b>${x[0]}</b> <span class="muted">${x[3]}</span></li>`).join('')}</ul>
+      <div class="muted" style="margin-top:6px">${cor?`⚠ <b>Corruption de départ : ${cor}</b> (${O.n}).`:'Tu commences avec 0 Corruption.'} Argent : ${j.l} £ · ${j.eq}</div></div>
+    <div class="muted" style="font-size:12px">Check-list : 6 Piliers ✔ dérivés ✔ origine ✔ 8 compétences à 40 % ✔ 100 points (${100-spent(c)} restants) ✔ occultes à 30 % ✔ pouvoirs de la Séquence 9 ✔ nom et Ancre ✔</div>
+    <div class="potionbox"><div class="pflask big">🧪</div><div class="muted" style="font-style:italic">Une fois bue, la Potion ne se rend pas.</div></div>`;
   }
   h+=`<div class="row" style="margin-top:14px">${s>0?'<button onclick="wizGo(-1)">Retour</button>':''}${s<STEPS.length-1?`<button class="pri" id="wnext" ${wizOk()?'':'disabled'} onclick="wizGo(1)">Suivant</button>`:'<button class="pri" onclick="drinkPotion()">🧪 Boire la Potion</button>'}</div>`;
   document.getElementById('app').innerHTML=h;
+  wizSave();
 }
 function wizOk(){
   const c=W.c,id=SID[W.step];
@@ -1060,7 +1080,7 @@ function finishWiz(){
   c.destin=c.origin==='human'?2:0;c.digest=0;c.fate=0;c.digScen=0;c.ancreUsed=0;c.allyUsed=0;
   c.l=j.l;c.s=0;c.d=0;c.equip=j.eq;
   c.occultObj=(c.origin==='heir'&&c.heirPath==='rebellion')?'Objet hérité mineur (amulette, dague rituelle ou journal crypté)':'';
-  c.schema=2;delete c.spi0;delete c.spiH;chars.push(c);save();W=null;openSheet(c.id);
+  c.schema=2;delete c.spi0;delete c.spiH;draftClear();chars.push(c);save();W=null;openSheet(c.id);
 }
 
 function drinkPotion(){
@@ -2018,6 +2038,7 @@ function home(){
   view='home';curId=null;clearInterval(ltTimer);stageDispose();
   let h=`<div class="hero"><div class="logo">${LOGO}</div><h1>Chroniques de l'Anormalité</h1><div class="tag">Sous l'Œil Sanglant de la Lune</div><div class="quote" id="hq"></div></div>`;
   h+=cloudHome();
+  {const dr=draftGet();if(dr)h+=`<div class="card draft"><h3>🕯 Création en cours</h3><div class="muted">${esc(dr.c.name||'Sans nom')} · étape ${dr.step+1}/${STEPS.length} (${STEPS[dr.step]})</div><div class="row" style="margin-top:10px"><button class="pri" onclick="wizResume()">Reprendre</button><button class="dng" style="flex:none" onclick="wizDrop()">Abandonner</button></div></div>`}
   if(!chars.length)h+=`<div class="card muted" style="text-align:center">Aucun personnage pour l'instant.<br>Bois ta première Potion.</div>`;
   else{h+=`<h3 style="margin:16px 4px 0">Tes Transcendants</h3>`;
     const arr=[...chars].sort((a,b)=>(b.lastOpen||0)-(a.lastOpen||0));
@@ -2513,6 +2534,16 @@ function syncFail(){if(Date.now()-syncWarn>30000){syncWarn=Date.now();toast('Syn
 window.addEventListener('online',()=>{toast('Réseau de retour : synchronisation…','ok');if(typeof cloudDirty==='function')cloudDirty()});
 window.addEventListener('offline',()=>toast('Hors ligne : tout est gardé sur l\'appareil.','bad'));
 (function(){const st=document.createElement('style');st.textContent=`
+.sumhero{position:relative;overflow:hidden;text-align:center;border-color:var(--gold);box-shadow:0 0 30px rgba(216,178,106,.35)}
+.sumaura{position:absolute;left:50%;top:-40px;width:300px;height:300px;margin-left:-150px;border-radius:50%;background:radial-gradient(circle,rgba(216,178,106,.3),transparent 65%);animation:aura 4s ease-in-out infinite;pointer-events:none}
+@keyframes aura{50%{transform:scale(1.2);opacity:.6}}
+.sumav{width:110px!important;height:110px!important;margin:6px auto 8px;display:block;border:3px solid var(--gold);border-radius:50%;box-shadow:0 0 24px rgba(216,178,106,.6);position:relative}
+.sumname{font-family:Cinzel,Georgia,serif;font-size:26px;color:var(--gold);letter-spacing:.06em;position:relative;animation:fadein 1s}
+.sumquote{margin:12px 8px;font-style:italic;color:#cbb98a;font-size:14px;position:relative}
+.sumpil{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:10px;position:relative}.sumpil div{background:rgba(0,0,0,.35);border:1px solid #5a4a2a;border-radius:8px;padding:5px 0}.sumpil small{display:block;font-size:9px;color:#9d92b4}.sumpil b{font-size:17px;color:#fff3d4}
+.sumvit{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px;position:relative}.sumvit span{background:rgba(0,0,0,.4);border-radius:99px;padding:5px 10px;font-size:13px}.sumvit b{color:var(--gold)}
+.potionbox{text-align:center;margin:10px 0 4px}.pflask.big{font-size:64px;display:block}
+.draft{border-color:var(--gold);box-shadow:0 0 18px rgba(216,178,106,.35)}
 .filet{margin-top:12px;padding:12px;border:2px solid var(--gold);border-radius:12px;background:rgba(216,178,106,.12);animation:filet 1.6s ease-in-out infinite}
 @keyframes filet{50%{box-shadow:0 0 18px rgba(216,178,106,.6)}}
 .stickp{position:sticky;top:0;z-index:7;background:#120a1f}
