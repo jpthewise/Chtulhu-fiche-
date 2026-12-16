@@ -1059,15 +1059,15 @@ function finishWiz(){
 let tab='jeu',skQ='',skCat=0,lastFree=null,ltTimer=null;
 const fd={n:100,cnt:1,mod:0,busy:false};
 const DICE_OPTS=[[1,4],[1,6],[2,6],[1,8],[1,10],[1,12],[1,20],[1,100]];
-function openSheet(id){curId=id;{const cc=chars.find(x=>x.id===id);if(cc)cc.lastOpen=Date.now()}view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;lastFree=null;sheet()}
+function openSheet(id){curId=id;{const cc=chars.find(x=>x.id===id);if(cc)cc.lastOpen=Date.now()}view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;skG='';lastFree=null;sheet()}
 function setTab(t){tab=t;window.scrollTo(0,0);sheet()}
 function bar(v,max,col){return`<div class="bar"><i style="width:${max?Math.max(0,Math.min(100,v/max*100)):0}%;background:${col}"></i></div>`}
 function modSeg(){
   return`<div class="muted" style="margin:6px 0 4px">Difficulté du prochain jet</div><div class="seg mseg">${DIFFS.map(x=>`<button data-m="${x[0]}" class="${diff===x[0]?'on':''}" onclick="setMod(${x[0]})">${x[1]}</button>`).join('')}</div>
   <div class="seg aseg" style="margin-top:6px">${[[-1,'Désavantage'],[0,'Normal'],[1,'Avantage']].map(x=>`<button data-a="${x[0]}" class="${advM===x[0]?'on':''}" onclick="setAdv(${x[0]})">${x[1]}</button>`).join('')}</div>`;
 }
-function setMod(m){diff=m;document.querySelectorAll('.mseg button').forEach(b=>b.classList.toggle('on',+b.dataset.m===diff))}
-function setAdv(a){advM=a;document.querySelectorAll('.aseg button').forEach(b=>b.classList.toggle('on',+b.dataset.a===advM))}
+function setMod(m){diff=m;document.querySelectorAll('.mseg button').forEach(b=>b.classList.toggle('on',+b.dataset.m===diff));if(typeof skSum==='function')skSum()}
+function setAdv(a){advM=a;document.querySelectorAll('.aseg button').forEach(b=>b.classList.toggle('on',+b.dataset.a===advM));if(typeof skSum==='function')skSum()}
 
 const ICO_HEART='<svg viewBox="0 0 48 48" class="ico"><path d="M24 42C8 31 4 22 4 16C4 10 8.5 6 14 6C18.5 6 22 8.5 24 12C26 8.5 29.5 6 34 6C39.5 6 44 10 44 16C44 22 40 31 24 42Z" fill="none" stroke="#ff5a5a" stroke-width="2.4"/><path d="M6 25h10l4-7 5 13 4-8h13" fill="none" stroke="#ff5a5a" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
 const ICO_FLAME='<svg viewBox="0 0 48 48" class="ico"><path d="M24 5C27 14 36 18 36 29C36 37 30.500 43 24 43C17.500 43 12 37 12 29C12 24 14.500 20.500 17 18C17.500 22 19.500 24 21.500 24C20 17 21 10 24 5Z" fill="none" stroke="#b98cff" stroke-width="2.4" stroke-linejoin="round"/></svg>';
@@ -1355,23 +1355,8 @@ function payPower(i,cost,keep){
   const y=window.scrollY;sheet();window.scrollTo(0,y);
 }
 
-function tabComp(c){
-  return`<div class="card"><input id="q" placeholder="Rechercher une compétence…" value="${esc(skQ)}" oninput="skQ=this.value;compList()">
-    <div class="chips" style="margin-top:10px">${SKCATS.map((x,i)=>`<button class="chip ${skCat===i?'on':''}" onclick="setCat(${i})">${x}</button>`).join('')}</div>
-    ${modSeg()}</div>
-  <div class="card sk-grid" id="sk">${skillRows(c)}</div>`;
-}
-function setCat(i){skCat=i;sheet()}
-function compList(){const e=document.getElementById('sk');if(e)e.innerHTML=skillRows(cur())}
-function skillRows(c){
-  const q=skQ.trim().toLowerCase(),cat=SKCATS[skCat];
-  const rows=SKILLS.map(sk=>({n:sk[0],cat:sk[2],v:skillVal(sk[0],c),f:!!(c.fav&&c.fav[sk[0]]),pro:(c.prof||[]).includes(sk[0]),pb:pathBonus(sk[0],c)}))
-    .filter(r=>(!q||r.n.toLowerCase().includes(q))&&(skCat===0||(cat==='★ Favoris'?r.f:r.cat===cat)));
-  if(!rows.length)return`<div class="muted" style="padding:14px;grid-column:1/-1">${cat==='★ Favoris'&&!q?'Aucun favori pour l\'instant : touche ☆ à côté d\'une compétence.':'Aucune compétence trouvée.'}</div>`;
-  return rows.map(r=>`<div class="sk2" onclick="rollSk('${r.n.replace(/'/g,"\\'")}')"><button class="star ${r.f?'on':''}" onclick="event.stopPropagation();toggleFav('${r.n.replace(/'/g,"\\'")}')">${r.f?'★':'☆'}</button><div class="nm">${r.n}</div><div class="bt"><span class="h">${r.pro?'socle':''}${r.pb?' +'+r.pb:''}</span><span class="v">${r.v}</span></div></div>`).join('');
-}
 function rollSk(n){rollCheck(n,skillVal(n,cur()))}
-function toggleFav(n){const c=cur();c.fav=c.fav||{};c.fav[n]=!c.fav[n];if(!c.fav[n])delete c.fav[n];save();compList()}
+function toggleFav(n){const c=cur();c.fav=c.fav||{};c.fav[n]=!c.fav[n];if(!c.fav[n])delete c.fav[n];save();skRefresh()}
 
 function tabJournal(c){
   return`${sess?`<div class="card"><h3>Jets de la table</h3><div class="log" id="feedFull">${feedHtml(40)}</div></div>`:''}<div class="card"><div class="between"><h3>Journal des jets</h3>${(c.log&&c.log.length)?'<button class="sm" onclick="clearLog()">Effacer</button>':''}</div>
@@ -2056,6 +2041,84 @@ function tensionEvent(sl,n){
   ];
   ev[n!=null?n:Math.floor(Math.random()*ev.length)]();
 }
+
+
+/* ===================== COMPÉTENCES : domaines + descriptions ===================== */
+let skG='';
+const SK_INFO={
+'Athlétisme':['🏃','Courir, sauter, grimper, nager, soulever.'],
+'Corps à corps':['🗡','Se battre à mains nues ou avec une arme blanche.'],
+'Tir':['🔫','Viser et tirer : revolver, fusil, arc.'],
+'Esquive':['🤸','Éviter un coup ou un danger. Égale ton Agilité.'],
+'Résistance':['🛡','Encaisser, tenir debout, résister aux poisons. Égale ta Vigueur.'],
+'Vigilance':['👂','Repérer un détail, un bruit, une embuscade.'],
+'Psychologie':['🧠','Lire les intentions d\'une personne et déceler ses mensonges.'],
+'Recherche':['🔎','Fouiller une pièce, une bibliothèque, des archives.'],
+'Médecine':['⚕','Soigner, diagnostiquer, reconnaître un poison.'],
+'Société':['🎩','Étiquette, lois, classes sociales, institutions.'],
+'Histoire & Sciences':['📜','Histoire, chimie, géographie : les savoirs d\'érudit.'],
+'Langues':['🌍','Parler, lire et traduire une langue étrangère.'],
+'Influence':['🗣','Convaincre, négocier, charmer, intimider.'],
+'Subterfuge':['🕶','Mentir, voler, se cacher, crocheter une serrure.'],
+'Survie':['🧭','Pister, s\'orienter, vivre dehors.'],
+'Artisanat':['🔧','Fabriquer ou réparer un objet.'],
+'Conduite':['🚂','Mener une voiture, un cheval, un bateau, un train.'],
+'Rituels Mystiques':['🕯','Réussir un rituel (voir l\'onglet Rituels).'],
+'Confection mystique':['⚗','Préparer des potions et des objets mystiques.'],
+'Savoir Occulte':['🔮','Reconnaître symboles, créatures et Voies.'],
+'Hermès Ancien':['📖','La langue ancienne des rituels et des textes occultes.']
+};
+const SK_GROUPS=[
+['Physique','⚔','Se battre, courir, résister'],
+['Mental','🧠','Observer, comprendre, soigner'],
+['Savoirs','📚','Société, histoire, langues'],
+['Social','🗣','Convaincre, mentir, créer, voyager'],
+['Occulte','🔮','Rituels, potions, savoir interdit']];
+function skRowsAll(c){return SKILLS.map(sk=>({n:sk[0],cat:sk[2],v:skillVal(sk[0],c),f:!!(c.fav&&c.fav[sk[0]]),pro:(c.prof||[]).includes(sk[0]),pb:pathBonus(sk[0],c)}))}
+function skCard(r){
+  const i=SK_INFO[r.n]||['🎲',''],q=r.n.replace(/'/g,"\\'");
+  return`<div class="skc" onclick="rollSk('${q}')"><div class="ski">${i[0]}</div><div class="skm"><b>${r.n}</b><span>${i[1]}</span>${(r.pro||r.pb)?`<em>${r.pro?'Socle':''}${r.pro&&r.pb?' · ':''}${r.pb?'Voie +'+r.pb:''}</em>`:''}</div>
+  <div class="skv"><b>${r.v}<small>%</small></b><button class="star ${r.f?'on':''}" onclick="event.stopPropagation();toggleFav('${q}')">${r.f?'★':'☆'}</button></div></div>`;
+}
+function skSumTxt(){const d=(DIFFS.find(x=>x[0]===diff)||[0,'Normal'])[1],a=['Désavantage','Normal','Avantage'][advM+1];return'🎚 Difficulté du prochain jet : '+d+(advM?' · '+a:'')}
+function skSum(){const e=document.getElementById('skdiff');if(e)e.textContent=skSumTxt()}
+function skGo(g){skG=g;skQ='';window.scrollTo(0,0);sheet()}
+function skRefresh(){const e=document.getElementById('skbody');if(e)e.innerHTML=skBody(cur())}
+function skBody(c){
+  const rows=skRowsAll(c),q=skQ.trim().toLowerCase();
+  if(q){const l=rows.filter(r=>r.n.toLowerCase().includes(q)||(SK_INFO[r.n]||['',''])[1].toLowerCase().includes(q));
+    return l.length?l.map(skCard).join(''):`<div class="card muted">Aucune compétence trouvée.</div>`}
+  const back=`<button class="sm" style="margin-bottom:8px" onclick="skGo('')">← Domaines</button>`;
+  if(skG==='★'){const l=rows.filter(r=>r.f);
+    return back+`<div class="card"><h3>⭐ Mes favoris</h3><div class="muted">Touche l'étoile ☆ d'une compétence pour l'ajouter ici.</div></div>`+(l.length?l.map(skCard).join(''):'')}
+  if(skG==='ALL')return back+SK_GROUPS.map(g=>`<h3 style="margin:14px 4px 6px">${g[1]} ${g[0]}</h3>`+rows.filter(r=>r.cat===g[0]).map(skCard).join('')).join('');
+  if(skG){const g=SK_GROUPS.find(x=>x[0]===skG);return back+`<div class="card"><h3>${g[1]} ${g[0]}</h3><div class="muted">${g[2]}. Touche une compétence pour lancer le dé.</div></div>`+rows.filter(r=>r.cat===skG).map(skCard).join('')}
+  const top=rows.slice().sort((a,b)=>b.v-a.v).slice(0,4),fav=rows.filter(r=>r.f).length;
+  let h=`<div class="card"><h3>💪 Tes points forts</h3><div class="muted">Touche pour lancer le dé tout de suite.</div><div class="chips" style="margin-top:8px">${top.map(r=>`<button class="chip" onclick="rollSk('${r.n.replace(/'/g,"\\'")}')">${(SK_INFO[r.n]||['🎲'])[0]} ${r.n} <b>${r.v} %</b></button>`).join('')}</div></div>
+  <h3 style="margin:14px 4px 6px">Choisis un domaine</h3><div class="rgrid">`;
+  SK_GROUPS.forEach(g=>{const l=rows.filter(r=>r.cat===g[0]);h+=`<button class="rgoal" onclick="skGo('${g[0]}')"><span>${g[1]}</span><b>${g[0]}</b><small>${g[2]}</small><small style="color:var(--gold)">${l.length} compétences · meilleure ${Math.max(...l.map(r=>r.v))} %</small></button>`});
+  h+=`<button class="rgoal" onclick="skGo('★')"><span>⭐</span><b>Mes favoris</b><small>${fav?fav+' compétence'+(fav>1?'s':''):'Aucun pour l\'instant'}</small></button>
+  <button class="rgoal own" onclick="skGo('ALL')"><span>📋</span><b>Tout voir</b><small>La liste complète, par domaine</small></button></div>`;
+  return h;
+}
+function tabComp(c){
+  return`<div class="card"><input id="q" placeholder="🔍 Chercher une compétence…" value="${esc(skQ)}" oninput="skQ=this.value;skRefresh()">
+    <details style="margin-top:10px"><summary id="skdiff" style="color:var(--gold)">${skSumTxt()}</summary>${modSeg()}</details></div>
+  <div id="skbody">${skBody(c)}</div>`;
+}
+(function(){const st=document.createElement('style');st.textContent=`
+.skc{display:flex;align-items:center;gap:12px;padding:12px;margin:8px 0;border-radius:14px;background:linear-gradient(160deg,rgba(60,30,110,.35),rgba(15,8,30,.85));border:1px solid rgba(160,110,255,.3);cursor:pointer}
+.skc:active{transform:scale(.98);box-shadow:0 0 16px rgba(216,178,106,.5)}
+.ski{font-size:30px;width:44px;text-align:center;flex:none}
+.skm{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.skm b{font-size:15px;color:var(--gold)}
+.skm span{font-size:12px;color:#b3a8c8;line-height:1.35}
+.skm em{font-style:normal;font-size:11px;color:#9fe0b0}
+.skv{display:flex;flex-direction:column;align-items:center;flex:none;position:relative}
+.skv>b{font-size:26px;font-family:Cinzel,Georgia,serif;color:var(--gold);line-height:1;text-shadow:0 0 10px rgba(216,178,106,.45)}
+.skv>b small{font-size:12px}
+.skv .star{position:static;margin-top:4px;border:0;background:none;padding:2px 8px;font-size:22px;min-width:0}
+`;document.head.appendChild(st)})();
 
 /* ===================== MULTIJOUEUR : COMPTE, PARTIES, GARDIEN ===================== */
 let user=null,sess=null,gameData={meta:null,members:{},pub:{},rolls:[],gm:{},sheets:{}};
