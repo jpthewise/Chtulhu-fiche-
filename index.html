@@ -1115,8 +1115,8 @@ function tabJeu(c,d){
     <div style="flex:1"><h2 style="margin:0">${esc(c.name)||'Sans nom'}</h2><div class="muted">${esc(seqName(c))} · Séquence ${d.sq} · ${O.n}</div><div class="muted">Volonté <b>${volEff}</b> · Initiative <b>${d.init}</b> · Dégâts <b>${d.db}</b>${d.armor?' · Armure <b>'+d.armor+'</b>':''}</div></div></div>
   <div class="grid" style="grid-template-columns:repeat(3,1fr)">${PIL.map(k=>`<div class="stat" onclick="rollCheck('${PILN[k]}',${d.s[k]},{ctl:${k==='CTL'}})"><small>${k}</small><b>${d.s[k]}</b></div>`).join('')}</div>
   <div class="grid2">
-    <div class="big2 hp"><div class="bt">${ICO_HEART}<div><small>Points de vie</small><b class="r">${c.hp}<span>/${d.hpMax}</span></b></div></div>${bar(c.hp,d.hpMax,'var(--red)')}<div class="ctl"><button class="sm" onclick="trk('hp',-1,${d.hpMax})">−</button><button class="sm" onclick="trk('hp',1,${d.hpMax})">+</button></div></div>
-    <div class="big2 sn"><div class="bt">${ICO_FLAME}<div><small>Énergie spirituelle</small><b class="p">${c.spi}<span>/${d.spiMax}</span></b></div></div>${bar(c.spi,d.spiMax,'var(--purple)')}<div class="ctl"><button class="sm" onclick="trk('spi',-1,${d.spiMax})">−</button><button class="sm" onclick="trk('spi',1,${d.spiMax})">+</button></div></div>
+    ${vital('hp',c,d)}
+    ${vital('sn',c,d)}
   </div>
   ${dicePanel()}
   ${sess?`<div class="card"><h3>Jets de la table</h3><div class="log" id="feed">${feedHtml(6)}</div></div>`:''}
@@ -2161,6 +2161,62 @@ function tabPow(c,d){
 .pwbox{margin-top:8px;padding:10px;border-radius:10px;background:rgba(10,6,20,.6);border:1px solid rgba(160,110,255,.2);display:flex;flex-direction:column;gap:3px;text-align:left}
 .pwbox b{font-size:13px}.pwbox span{font-size:13px;color:#c9bfdc;line-height:1.4}
 .pwbox.ok{border-color:rgba(120,200,150,.45)}.pwbox.ko{border-color:rgba(230,100,100,.45)}.pwbox.mo{border-color:rgba(216,178,106,.45)}
+`;document.head.appendChild(st)})();
+
+
+/* ===================== PV et Énergie : fioles animées ===================== */
+const WAVE='M0 6Q15 0 30 6T60 6T90 6T120 6T150 6T180 6T210 6T240 6V130H0Z';
+function vital(kind,c,d){
+  const hp=kind==='hp',key=hp?'hp':'spi',v=c[key]||0,max=hp?d.hpMax:d.spiMax,pct=Math.max(0,Math.min(1,max?v/max:0));
+  const y=(104-88*pct).toFixed(1);
+  const g=hp?['#ff7a7a','#c8202f','#4a0510']:['#ecd0ff','#9055e8','#34107a'];
+  const ticks=Array.from({length:36},(_,i)=>{const a=i/36*Math.PI*2,r2=i%3===0?57.5:55.5;return`<line x1="${(60+53*Math.cos(a)).toFixed(1)}" y1="${(60+53*Math.sin(a)).toFixed(1)}" x2="${(60+r2*Math.cos(a)).toFixed(1)}" y2="${(60+r2*Math.sin(a)).toFixed(1)}"/>`}).join('');
+  const svg=`<svg viewBox="0 0 120 120" class="orb-svg" aria-hidden="true">
+  <defs><linearGradient id="lq${kind}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${g[0]}"/><stop offset=".45" stop-color="${g[1]}"/><stop offset="1" stop-color="${g[2]}"/></linearGradient>
+  <linearGradient id="rg${kind}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d58f"/><stop offset="1" stop-color="#a67a2e"/></linearGradient>
+  <radialGradient id="gl${kind}" cx="32%" cy="26%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <clipPath id="cp${kind}"><circle cx="60" cy="60" r="44"/></clipPath></defs>
+  <g stroke="#d8b26a" stroke-width=".9" opacity=".7">${ticks}</g>
+  <circle cx="60" cy="60" r="52" fill="none" stroke="url(#rg${kind})" stroke-width="2.4"/>
+  <circle cx="60" cy="60" r="44" fill="#0a0612"/>
+  <g clip-path="url(#cp${kind})"><g style="transform:translateY(${y}px)">
+    <path class="wv wv2" d="${WAVE}" fill="${g[1]}" opacity=".5"/><path class="wv wv1" d="${WAVE}" fill="url(#lq${kind})"/></g>
+    ${pct>.12?`<circle class="bub b1" cx="44" cy="100" r="2.2"/><circle class="bub b2" cx="70" cy="104" r="1.6"/><circle class="bub b3" cx="58" cy="102" r="2.8"/>`:''}</g>
+  <circle cx="60" cy="60" r="44" fill="url(#gl${kind})"/><circle cx="60" cy="60" r="44" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="1"/>
+  <g fill="#d8b26a"><path d="M60 2l3 4-3 4-3-4z"/><path d="M60 118l3-4-3-4-3 4z"/><path d="M2 60l4-3 4 3-4 3z"/><path d="M118 60l-4-3-4 3 4 3z"/></g></svg>`;
+  const sm=Math.max(0,Math.min(100,pct*100)).toFixed(0);
+  return`<div class="big2 ${kind} vit"><div class="orb"><button class="ob" onclick="trk('${key}',-1,${max})">−</button>
+    <div class="orbw">${svg}<div class="orb-c">${hp?ICO_HEART:ICO_FLAME}<b class="${hp?'r':'p'}">${v}<span>/${max}</span></b></div></div>
+    <button class="ob" onclick="trk('${key}',1,${max})">+</button></div>
+    <small class="olbl">${hp?'Points de vie':'Énergie spirituelle'}</small>
+    <div class="vbar ${hp?'vr':'vp'}"><i style="width:${sm}%"></i></div></div>`;
+}
+(function(){const st=document.createElement('style');st.textContent=`
+.big2.vit{text-align:center;padding:10px 6px 10px}
+.big2.hp.vit{--glow:rgba(255,60,60,.55)}.big2.sn.vit{--glow:rgba(160,100,255,.6)}
+.orb{display:flex;align-items:center;justify-content:space-between;gap:2px}
+.orbw{position:relative;width:104px;height:104px;flex:none}
+.orb-svg{width:100%;height:100%;filter:drop-shadow(0 0 9px var(--glow))}
+.orb-c{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.big2 .orb-c .ico{width:20px;height:20px;margin-bottom:1px;filter:drop-shadow(0 0 4px #000)}
+.big2 .orb-c b{font-size:25px;line-height:1;text-shadow:0 1px 6px #000,0 0 12px #000}
+.big2 .orb-c b.r{color:#ffd9d9}.big2 .orb-c b.p{color:#f1e2ff}
+.big2 .orb-c b span{font-size:11px;color:#eadff5}
+.ob{width:30px;height:30px;border-radius:50%;padding:0;font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center;background:rgba(20,10,40,.8);border:1px solid rgba(216,178,106,.5);color:var(--gold);flex:none}
+.ob:active{background:var(--gold);color:#1a1005}
+.big2 small.olbl{margin-top:4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#c9bfdc}
+.vbar{position:relative;height:12px;margin:6px 4px 0;border-radius:7px;background:#08040f;border:1px solid rgba(216,178,106,.45);overflow:hidden}
+.vbar i{display:block;height:100%;border-radius:6px;transition:width .6s ease}
+.vbar.vr i{background:linear-gradient(180deg,#ff8a8a,#c8202f 55%,#6a0a14)}
+.vbar.vp i{background:linear-gradient(180deg,#e6c8ff,#9055e8 55%,#40158a)}
+.vbar::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),rgba(0,0,0,.6) calc(10% - 1px) 10%);pointer-events:none}
+.wv{animation:wvx 4s linear infinite}.wv2{animation-duration:6.5s;animation-direction:reverse}
+@keyframes wvx{to{transform:translateX(-60px)}}
+.bub{fill:#fff;opacity:0;animation:bubr 5s ease-in infinite}.b2{animation-delay:1.7s}.b3{animation-delay:3.2s}
+@keyframes bubr{0%{transform:translateY(0);opacity:0}15%{opacity:.75}100%{transform:translateY(-56px);opacity:0}}
+.hp1 .big2.hp .orbw{animation:orbb 1.4s ease-in-out infinite}.hp2 .big2.hp .orbw{animation:orbb .8s ease-in-out infinite}
+@keyframes orbb{0%,100%{transform:scale(1)}18%{transform:scale(1.06)}36%{transform:scale(1)}54%{transform:scale(1.04)}}
+.nofx .wv,.nofx .bub{animation:none}
 `;document.head.appendChild(st)})();
 
 /* ===================== MULTIJOUEUR : COMPTE, PARTIES, GARDIEN ===================== */
