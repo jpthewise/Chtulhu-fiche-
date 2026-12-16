@@ -1,0 +1,47 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "games": {
+      "$code": {
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && ((!data.exists() && newData.child('gm').val() === auth.uid) || (data.exists() && data.child('gm').val() === auth.uid))"
+        },
+        "members": {
+          ".read": "auth != null && (root.child('games/'+$code+'/meta/gm').val() === auth.uid || root.child('games/'+$code+'/members/'+auth.uid).exists())",
+          "$u": {
+            ".write": "auth != null && (auth.uid === $u || root.child('games/'+$code+'/meta/gm').val() === auth.uid)"
+          }
+        },
+        "pub": {
+          ".read": "auth != null && (root.child('games/'+$code+'/meta/gm').val() === auth.uid || root.child('games/'+$code+'/members/'+auth.uid).exists())",
+          "$u": {
+            ".write": "auth != null && (auth.uid === $u || root.child('games/'+$code+'/meta/gm').val() === auth.uid)"
+          }
+        },
+        "sheets": {
+          "$u": {
+            ".read": "auth != null && (auth.uid === $u || root.child('games/'+$code+'/meta/gm').val() === auth.uid)",
+            ".write": "auth != null && auth.uid === $u"
+          }
+        },
+        "rolls": {
+          ".read": "auth != null && (root.child('games/'+$code+'/meta/gm').val() === auth.uid || root.child('games/'+$code+'/members/'+auth.uid).exists())",
+          ".indexOn": ["ts"],
+          "$id": {
+            ".write": "auth != null && ((newData.exists() && newData.child('uid').val() === auth.uid) || root.child('games/'+$code+'/meta/gm').val() === auth.uid)"
+          }
+        },
+        "gm": {
+          ".read": "auth != null && root.child('games/'+$code+'/meta/gm').val() === auth.uid",
+          ".write": "auth != null && root.child('games/'+$code+'/meta/gm').val() === auth.uid"
+        }
+      }
+    }
+  }
+}
