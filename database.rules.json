@@ -34,7 +34,7 @@
           ".read": "auth != null && (root.child('games/'+$code+'/meta/gm').val() === auth.uid || root.child('games/'+$code+'/members/'+auth.uid).exists())",
           ".indexOn": ["ts"],
           "$id": {
-            ".write": "auth != null && ((newData.exists() && newData.child('uid').val() === auth.uid) || root.child('games/'+$code+'/meta/gm').val() === auth.uid)"
+            ".write": "auth != null && ((newData.exists() && newData.child('uid').val() === auth.uid && root.child('games/'+$code+'/members/'+auth.uid).exists()) || root.child('games/'+$code+'/meta/gm').val() === auth.uid)"
           }
         },
         "gm": {
