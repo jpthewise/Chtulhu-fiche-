@@ -1059,7 +1059,7 @@ function finishWiz(){
 let tab='jeu',skQ='',skCat=0,lastFree=null,ltTimer=null;
 const fd={n:100,cnt:1,mod:0,busy:false};
 const DICE_OPTS=[[1,4],[1,6],[2,6],[1,8],[1,10],[1,12],[1,20],[1,100]];
-function openSheet(id){curId=id;{const cc=chars.find(x=>x.id===id);if(cc)cc.lastOpen=Date.now()}view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;skG='';lastFree=null;sheet()}
+function openSheet(id){curId=id;{const cc=chars.find(x=>x.id===id);if(cc)cc.lastOpen=Date.now()}view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;skG='';lastFree=null;for(const k in pilRev)delete pilRev[k];sheet()}
 function setTab(t){tab=t;window.scrollTo(0,0);sheet()}
 function bar(v,max,col){return`<div class="bar"><i style="width:${max?Math.max(0,Math.min(100,v/max*100)):0}%;background:${col}"></i></div>`}
 function modSeg(){
@@ -1113,7 +1113,7 @@ function tabJeu(c,d){
   <div class="card row" style="align-items:center">
     ${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
     <div style="flex:1"><h2 style="margin:0">${esc(c.name)||'Sans nom'}</h2><div class="muted">${esc(seqName(c))} · Séquence ${d.sq} · ${O.n}</div><div class="muted">Volonté <b>${volEff}</b> · Initiative <b>${d.init}</b> · Dégâts <b>${d.db}</b>${d.armor?' · Armure <b>'+d.armor+'</b>':''}</div></div></div>
-  <div class="grid" style="grid-template-columns:repeat(3,1fr)">${PIL.map(k=>`<div class="stat" onclick="rollCheck('${PILN[k]}',${d.s[k]},{ctl:${k==='CTL'}})"><small>${k}</small><b>${d.s[k]}</b></div>`).join('')}</div>
+  ${pilCards(d,false)}
   <div class="grid2">
     ${vital('hp',c,d)}
     ${vital('sn',c,d)}
@@ -1199,12 +1199,12 @@ function undoRise(){
   c.seq=u.seq;c.digest=u.digest;c.digScen=u.digScen;c.hpBonus=u.hpBonus;c.hp=u.hp;c.spi=u.spi;c.cor=u.cor;delete c.undoRise;
   save();if(sess&&sess.role==='player')pushPub();logAdd('<b>Montée annulée</b> : retour à '+esc(seqName(c)));toast('Montée annulée : tu es de nouveau '+esc(seqName(c))+'.','ok');refreshSheet();
 }
-function newScenario(){
+function newScenario(){for(const k in pilRev)delete pilRev[k];
   if(!confirm('Nouveau scénario : Forcer le destin, Ancre, Soutien et plafond de Digestion repartent à 0'+(cur().origin==='human'?', Destin remis à 2':'')+'. Confirmer ?'))return;
   const c=cur();delete c.undoRise;c.fate=0;c.digScen=0;c.ancreUsed=0;c.allyUsed=0;if(c.origin==='human')c.destin=2;
   save();if(sess&&sess.role==='player')pushPub();logAdd('<b>Nouveau scénario</b>');toast('Nouveau scénario : compteurs remis à zéro.','ok');refreshSheet();
 }
-function rest(kind){
+function rest(kind){for(const k in pilRev)delete pilRev[k];
   const c=cur(),d=derive(c);
   if(kind==='night'){
     const hpg=Math.max(1,Math.floor(d.s.VIG/10))+(c.path==='apoth'?1:0);
@@ -1277,8 +1277,7 @@ function tabFiche(c,d){
   return`<div class="card row" style="align-items:flex-start">
     ${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
     <div style="flex:1"><h2 style="margin:0">${esc(c.name)||'Sans nom'}</h2><div class="muted">${esc(seqName(c))} · Séquence ${d.sq} · ${O.n}</div><div class="muted">${pa.n} · ${j.n} · ${c.age} ans</div><div class="muted">Joueur : ${esc(c.player)}</div></div></div>
-  <div class="card"><h3>Piliers</h3><div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:8px">
-    ${PIL.map(k=>`<div class="stat" onclick="rollCheck('${PILN[k]}',${d.s[k]},{ctl:${k==='CTL'}})"><small>${PILN[k]}</small><b>${d.s[k]}</b><span class="hf">${PILD[k]}</span></div>`).join('')}</div>
+  <div class="card"><h3>Piliers</h3>${pilCards(d,true)}
     <div class="muted" style="margin-top:10px">PV max ${d.hpMax} · Énergie max ${d.spiMax} · Volonté ${d.vol} · Initiative ${d.init} · Bonus aux dégâts ${d.db}${d.armor?' · Armure '+d.armor:''}</div></div>
   <div class="card"><h3>Origine : ${O.n}</h3><ul class="pl">${(O.plus||[]).map(x=>`<li class="ok">＋ ${x}</li>`).join('')}${(O.minus||[]).map(x=>`<li class="no">－ ${x}</li>`).join('')}</ul>${c.origin==='heir'?`<div class="muted">Héritage : ${c.heirPath==='harmonie'?'Harmonie (Résonance sanguine)':'Rébellion'}</div>`:''}${j.note?`<div class="muted">${j.note}</div>`:''}</div>
   <div class="card"><h3>Ancre</h3><div class="muted">${esc(c.anchorType)}</div><input value="${esc(c.anchor)}" oninput="cur().anchor=this.value;save()"></div>
@@ -1467,7 +1466,8 @@ function rollCheck(label,t,o){
     logAdd(`<b>${esc(label)}</b>${tag?' ('+tag+')':''} (${tt}) → <b>${r.roll}</b> <span class="tag ${r.lvl}">${LBL[r.lvl]}</span>${notes.length?' <span class="muted">('+notes.join(', ')+')</span>':''}`);
     shareRoll({kind:'check',label:label+(tag?' ('+tag+')':''),t:tt,roll:r.roll,lvl:r.lvl,diff:dd,adv:aa});
   };
-  const effects=o.onResult||corHandler(r=>r.lvl==='fumble'?{dice:[1,6],why:'échec abyssal'}:null);
+  const eff0=o.onResult||corHandler(r=>r.lvl==='fumble'?{dice:[1,6],why:'échec abyssal'}:null);
+  const effects=r=>{eff0(r);if(o.onDone)o.onDone(r)};
   const fate=!!c&&!o.noFate&&o.fate!==false;
   const left=c?3-(c.fate||0):0;
   showCheck(label,tt,adv,r=>{rec(r);effects(r)},{fate:fate||(!!c&&o.destin>0&&!o.noFate),fateLeft:fate?left:0,destin:c&&!o.noFate?(c.destin||0):0,note:notes.join(' · '),
@@ -2217,6 +2217,64 @@ function vital(kind,c,d){
 .hp1 .big2.hp .orbw{animation:orbb 1.4s ease-in-out infinite}.hp2 .big2.hp .orbw{animation:orbb .8s ease-in-out infinite}
 @keyframes orbb{0%,100%{transform:scale(1)}18%{transform:scale(1.06)}36%{transform:scale(1)}54%{transform:scale(1.04)}}
 .nofx .wv,.nofx .bub{animation:none}
+`;document.head.appendChild(st)})();
+
+
+/* ===================== PILIERS : cartes de tarot ===================== */
+const pilRev={};
+/* Pour mettre tes propres dessins : PIL_IMG.VIG='data:image/png;base64,...' (ou une URL) */
+const PIL_IMG={};
+const PIL_CARD={
+ VIG:['XI','La Force'],AGI:['VII','Le Chariot'],ACU:['IX','L\'Ermite'],
+ PRE:['III','L\'Impératrice'],SPI:['II','La Papesse'],CTL:['XIV','La Tempérance']};
+const G='stroke="#e8c97a" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+const PIL_ART={
+ VIG:`<g ${G}><circle cx="50" cy="52" r="15"/>${Array.from({length:14},(_,i)=>{const a=i/14*Math.PI*2;return`<path d="M${(50+19*Math.cos(a)).toFixed(1)} ${(52+19*Math.sin(a)).toFixed(1)}L${(50+31*Math.cos(a)).toFixed(1)} ${(52+31*Math.sin(a)).toFixed(1)}"/>`}).join('')}<path d="M43 49h4M53 49h4M46 58q4 4 8 0"/><path d="M28 18c-8-8-20 6-8 10s12-8 8-10zM72 18c8-8 20 6 8 10s-12-8-8-10z"/></g>`,
+ AGI:`<g ${G}><circle cx="50" cy="56" r="17"/><circle cx="50" cy="56" r="4"/><path d="M50 39v34M33 56h34M38 44l24 24M62 44L38 68"/><path d="M30 38c-10-4-18 0-22 8 10-2 16 0 22 4M70 38c10-4 18 0 22 8-10-2-16 0-22 4"/><path d="M22 82h56"/></g>`,
+ ACU:`<g ${G}><path d="M38 34h24l6 8v26l-6 8H38l-6-8V42z"/><path d="M50 40l3 8 8 1-6 6 2 8-7-4-7 4 2-8-6-6 8-1z" fill="#e8c97a" fill-opacity=".25"/><path d="M50 22v12M44 22h12"/><path d="M78 30v56M72 38h12"/></g>`,
+ PRE:`<g ${G}><path d="M24 64l-4-28 16 14 14-20 14 20 16-14-4 28z"/><path d="M24 64h52v8H24z"/><circle cx="20" cy="34" r="2.6" fill="#e8c97a"/><circle cx="50" cy="26" r="2.6" fill="#e8c97a"/><circle cx="80" cy="34" r="2.6" fill="#e8c97a"/><path d="M30 84l20-6 20 6" opacity=".7"/></g>`,
+ SPI:`<g ${G}><path d="M58 26a22 22 0 1 0 0 44a17 17 0 1 1 0-44z" fill="#e8c97a" fill-opacity=".18"/><path d="M20 22v62M80 22v62M14 22h12M74 22h12M14 84h12M74 84h12"/><path d="M40 78h20" opacity=".8"/></g>`,
+ CTL:`<g ${G}><path d="M22 28h22l-3 20q-4 6-8 0z"/><path d="M56 56h22l-3 20q-4 6-8 0z"/><path d="M33 52c0 10 10 14 22 6" stroke-dasharray="3 4"/><path d="M42 22l-8 6M80 20l-4 8"/><circle cx="50" cy="40" r="2.2" fill="#e8c97a"/></g>`
+};
+function pilTone(v){return v>=75?'blood':v>=50?'gold':'silver'}
+function pilCards(d,desc){
+  return`<div class="tgrid">${PIL.map((k,i)=>{const v=d.s[k],p=PIL_CARD[k],art=PIL_IMG[k]?`<img src="${PIL_IMG[k]}" class="tc-art">`:`<svg viewBox="0 0 100 100" class="tc-art">${PIL_ART[k]}</svg>`;
+    return`<div class="tcard ${pilTone(v)} ${pilRev[k]?'rev':''}" id="tc_${k}" style="--i:${i}" onclick="pilRoll('${k}')"><div class="tc-in">
+      <div class="tc-num">${p[0]}</div>${art}<b class="tc-v">${v}</b><div class="tc-name">${PILN[k]}</div><div class="tc-arc">${p[1]}</div>${desc?`<div class="tc-d">${PILD[k]}</div>`:''}</div></div>`}).join('')}</div>`;
+}
+function pilRoll(k){
+  const el=document.getElementById('tc_'+k);
+  if(el){el.classList.remove('flip');void el.offsetWidth;el.classList.add('flip')}
+  const run=()=>{const d=derive(cur());
+    rollCheck(PILN[k],d.s[k],{ctl:k==='CTL',onDone:r=>{
+      if(r.lvl==='fumble')pilRev[k]=true;else delete pilRev[k];
+      const e=document.getElementById('tc_'+k);if(e)e.classList.toggle('rev',!!pilRev[k])}})};
+  if(fxOn)setTimeout(run,520);else run();
+}
+(function(){const st=document.createElement('style');st.textContent=`
+.tgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;perspective:900px;margin:6px 0}
+.tcard{position:relative;aspect-ratio:3/4.5;border-radius:12px;padding:4px;cursor:pointer;overflow:hidden;
+ background:linear-gradient(160deg,#1c1030,#0a0612 60%,#16091f);border:2px solid var(--tc);box-shadow:0 0 14px var(--tg),inset 0 0 18px rgba(0,0,0,.6);transition:transform .15s}
+.tcard:active{transform:scale(.96)}
+.tcard.silver{--tc:#bfc6d8;--tg:rgba(190,200,230,.25)}
+.tcard.gold{--tc:#d8b26a;--tg:rgba(216,178,106,.38)}
+.tcard.blood{--tc:#c4162e;--tg:rgba(220,30,50,.55)}
+.tcard::before{content:'';position:absolute;inset:4px;border:1px solid var(--tc);border-radius:8px;opacity:.55;pointer-events:none}
+.tc-in{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 2px 5px;transition:transform .7s cubic-bezier(.3,1.4,.5,1)}
+.tcard.rev .tc-in{transform:rotate(180deg)}
+.tcard.rev{--tc:#7a1020;--tg:rgba(160,0,20,.5)}
+.tc-num{font-family:Cinzel,Georgia,serif;font-size:11px;color:var(--tc);letter-spacing:.12em}
+.tc-art{width:68%;flex:1;min-height:0;object-fit:contain;filter:drop-shadow(0 0 6px rgba(232,201,122,.35))}
+.tc-v{font-family:Cinzel,Georgia,serif;font-size:30px;font-weight:600;line-height:1;color:#fff3d4;text-shadow:0 0 12px var(--tc),0 1px 3px #000}
+.tcard.silver .tc-v{color:#eef2ff}.tcard.blood .tc-v{color:#ffd6d6}
+.tc-name{font-family:Cinzel,Georgia,serif;font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--tc);margin-top:2px}
+.tc-arc{font-size:9px;font-style:italic;color:#9d92b4}
+.tc-d{font-size:9px;color:#b3a8c8;text-align:center;line-height:1.15;margin-top:2px}
+.tcard::after{content:'';position:absolute;top:-20%;bottom:-20%;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,235,170,.38),transparent);transform:skewX(-18deg);animation:tcs 9s ease-in-out infinite;animation-delay:calc(var(--i)*1.4s);pointer-events:none}
+@keyframes tcs{0%,62%{left:-60%}100%{left:130%}}
+.tcard.flip{animation:tcf .7s ease-in-out}
+@keyframes tcf{0%{transform:rotateY(0)}50%{transform:rotateY(90deg) scale(1.05)}100%{transform:rotateY(360deg)}}
+.nofx .tcard::after{display:none}
 `;document.head.appendChild(st)})();
 
 /* ===================== MULTIJOUEUR : COMPTE, PARTIES, GARDIEN ===================== */
