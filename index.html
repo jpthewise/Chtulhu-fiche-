@@ -1298,7 +1298,7 @@ function tabFiche(c,d){
 
 const PW_ROLL={'Divination':['pil','SPI'],'Esquive Prémonitoire':['pil','SPI'],'Pas de Côté':['sk','Esquive',20],'Vol d\'Action':['sk','Subterfuge'],'Le Vol':['sk','Subterfuge'],'Suggestion Placative':['sk','Influence'],'Cocktail Instable':['sk','Tir'],'Calme Forcé (Berceuse)':['sk','Influence'],'Vol de Compétence':['sk','Subterfuge'],'Fils Spirituels':['sk','Influence'],'Fils de Désir':['sk','Influence'],'Contrôle Mental de Groupe':['sk','Influence'],'Ordre Post-Hypnotique':['sk','Influence'],'Tentation':['sk','Influence'],'Chant Hypnotique':['sk','Influence'],'Faux-Semblant':['sk','Subterfuge',20],'Vol de Visage':['sk','Subterfuge']};
 function costTxt(x){return x===0?'Passif':Array.isArray(x)?x.join('–')+' Énergie':x==='d4'?'1d4 Énergie':x+' Énergie'}
-const rit={sym:0,herm:0,mat:0,tg:0,sz:2};
+const rit={sym:0,herm:0,mat:0,tg:0,sz:2,name:''};
 function tabPow(c,d){
   const P=PATHS[c.path];if(!P)return'<div class="card muted">Aucune Voie.</div>';
   const pw=powersOf(c);
@@ -1325,8 +1325,9 @@ function doRitual(){
   if(c.spi<rit.sz){toast('Pas assez d\'Énergie spirituelle.','bad');return}
   c.spi-=rit.sz;save();if(sess&&sess.role==='player')pushPub();
   const rb=Math.min(30,(rit.sym+rit.herm+rit.mat)*10),tg=rit.tg;
-  shareRoll({kind:'power',label:'Rituel',txt:'−'+rit.sz+' Énergie'});
-  rollCheck('Rituel',skillVal('Rituels Mystiques',c),{bonus:rb+(tg===1?-20:0),fate:false,destin:c.destin||0,
+  const rn=rit.name?'Rituel : '+rit.name:'Rituel';
+  shareRoll({kind:'power',label:rn,txt:'−'+rit.sz+' Énergie'});
+  rollCheck(rn,skillVal('Rituels Mystiques',c),{bonus:rb+(tg===1?-20:0),fate:false,destin:c.destin||0,
     onResult:corHandler(r=>{
       if(r.lvl==='fumble'){toast('<b>Échec abyssal : une entité répond.</b>','bad');return{dice:[2,6],why:'rituel : échec abyssal'}}
       if(r.lvl==='fail')return{dice:tg===2?[2,6]:[1,6],why:tg===2?'rituel raté (entité inconnue)':'rituel raté'};
@@ -1746,26 +1747,69 @@ function ritCard(r,i,use){
   <div><b>Intention :</b> ${r[4]}</div><div><b>Symbolisme :</b> ${r[5]}</div><div><b>Matériel :</b> ${r[6]}</div><div><b>Hermès Ancien :</b> ${r[7]}</div>
   ${use?`<button class="pri" style="width:100%;margin-top:8px" onclick="ritUse(${i})">Utiliser ce modèle</button>`:''}</div>`;
 }
+/* ---- Onglet Rituels : assistant en 3 étapes ---- */
+let ritStep=0,ritGoal=-1,ritSel=null;
+const RIT_GOALS=[
+ ['🛡','Me protéger','Barrières, sommeil sûr, arme bénie',['Protection']],
+ ['👁','Savoir, découvrir','Détecter un mensonge, retrouver, voir le passé',['Divination','Communication']],
+ ['✨','Soigner, purifier','Soulager une blessure, nettoyer un lieu',['Purification','Soin']],
+ ['🗝','Agir en douce','Ouvrir, fuir, voyager, signer un contrat',['Mouvement','Social']],
+ ['🌀','Sur moi-même','Chance, endurance, souvenirs',['Soi-même']],
+ ['☠','Nuire, interdit','Malédictions et pactes dangereux',['Malédiction','Interdit']]
+];
+const RIT_RISK=['🟢 Sûr','🟠 Risqué','🔴 Très dangereux'];
+const RIT_TGH=['Un dieu orthodoxe|Sûr, mais le dieu peut refuser une demande égoïste.','Moi-même ou une idée|Flexible mais risqué : −20 % et +1d4 Corruption.','Une entité inconnue|Suicidaire : si ça rate, +2d6 Corruption.'];
+const RIT_FAIL=['Si ça rate : +1d6 Corruption.','Même si ça réussit : +1d4 Corruption (et −20 % au jet). Si ça rate : +1d6.','Si ça rate : +2d6 Corruption.'];
+function ritGo(s,g){ritStep=s;if(g!=null)ritGoal=g;window.scrollTo(0,0);sheet()}
+function ritPick(i){const r=RITUELS[i];ritSel=i;rit.name=r[0];rit.sz=r[2];rit.tg=r[3];rit.sym=0;rit.herm=0;rit.mat=0;ritGo(2)}
+function ritCustom(){ritSel='custom';rit.name='';rit.intent='';rit.symTxt='';rit.sz=2;rit.tg=0;rit.sym=0;rit.herm=0;rit.mat=0;ritGo(2)}
+function ritSet(k,v){rit[k]=v;const y=window.scrollY;sheet();window.scrollTo(0,y)}
+function ritTog(k){rit[k]^=1;const y=window.scrollY;sheet();window.scrollTo(0,y)}
 function tabRit(c,d){
-  let h='';
-  const rb=Math.min(30,(rit.sym+rit.herm+rit.mat)*10),rt=skillVal('Rituels Mystiques',c)+rb+(rit.tg===1?-20:0);
-  const T=['Dieu orthodoxe (sûr, limité)','Soi-même / concept abstrait (−20 %, +1d4 Corruption)','Entité inconnue (échec : +2d6 Corruption)'];
-  h+=`<div class="card"><h3>Rituel</h3><div class="muted">Règle des Trois Éléments : Intention (précise), Symbolisme (l'action symbolise le résultat), Cible. Recette, ingrédients et 10 à 20 minutes de préparation.</div>
-    <div class="chips" style="margin-top:8px"><button class="chip ${rit.sym?'on':''}" onclick="rit.sym^=1;sheet()">+10 symbolisme</button><button class="chip ${rit.herm?'on':''}" onclick="rit.herm^=1;sheet()">+10 Hermès Ancien récité</button><button class="chip ${rit.mat?'on':''}" onclick="rit.mat^=1;sheet()">+10 matériel adapté</button></div>
-    <div class="chips" style="margin-top:8px">${T.map((x,i)=>`<button class="chip ${rit.tg===i?'on':''}" onclick="rit.tg=${i};sheet()">${x}</button>`).join('')}</div>
-    <div class="chips" style="margin-top:8px">${[[2,'Mineur 2'],[4,'Modéré 4'],[8,'Majeur 8']].map(x=>`<button class="chip ${rit.sz===x[0]?'on':''}" onclick="rit.sz=${x[0]};sheet()">${x[1]} Énergie</button>`).join('')}</div>
-    <button class="pri" style="margin-top:8px;width:100%" onclick="doRitual()">Lancer le rituel (${Math.max(1,Math.min(99,rt))} %, −${rit.sz} Énergie)</button>
-    <div class="muted" style="margin-top:6px">Rituel raté : +1d6 Corruption · échec abyssal (00) : +2d6 et une entité répond.</div></div>`;
-
-  const list=RITUELS.map((x,i)=>[x,i]).filter(x=>ritCat==='Tous'||x[0][1]===ritCat);
-  h+=`<div class="card"><h3>Idées de rituels</h3><div class="muted" style="text-align:left">${RITUELS.length} modèles pour t'inspirer. Les effets sont des suggestions : le Gardien a le dernier mot. Invente les tiens avec la Règle des Trois Éléments.</div>
-  <div class="chips" style="margin:8px 0">${RIT_CATS.map(x=>`<button class="chip ${ritCat===x?'on':''}" onclick="ritCat='${x}';sheet()">${x}</button>`).join('')}</div></div>`;
-  h+=list.map(x=>ritCard(x[0],x[1],true)).join('');
+  const back=(s,t)=>`<button class="sm" style="margin-bottom:8px" onclick="ritGo(${s})">← ${t}</button>`;
+  if(ritStep===0){
+    let h=`<div class="card"><h3>Rituels</h3><div style="margin-top:6px">Un rituel, c'est une petite cérémonie pour obtenir un effet. Choisis ce que tu veux faire, on s'occupe du reste.</div>
+    <details style="margin-top:8px"><summary style="color:var(--gold)">Comment ça marche ?</summary>
+    <div class="muted" style="margin-top:6px;text-align:left">1. Tu dis <b>ce que tu veux</b> (l'intention).<br>2. Tu fais <b>un geste qui le représente</b> en scène (le symbolisme).<br>3. Tu t'adresses à <b>un dieu, à toi-même ou à l'inconnu</b> (la cible).<br>Plus tu te prépares, plus tu as de chances. Un rituel coûte de l'Énergie, et peut te coûter de la Corruption s'il rate.</div></details></div>
+    <h3 style="margin:14px 4px 6px">Que veux-tu accomplir ?</h3><div class="rgrid">`;
+    RIT_GOALS.forEach((g,i)=>{h+=`<button class="rgoal" onclick="ritGo(1,${i})"><span>${g[0]}</span><b>${g[1]}</b><small>${g[2]}</small></button>`});
+    h+=`<button class="rgoal own" onclick="ritCustom()"><span>✍</span><b>Inventer le mien</b><small>Je décide de tout</small></button></div>`;
+    return h;
+  }
+  if(ritStep===1){
+    const g=RIT_GOALS[ritGoal];
+    let h=back(0,'Retour')+`<div class="card"><h3>${g[0]} ${g[1]}</h3><div class="muted">Choisis un modèle. Tu pourras le changer ensuite.</div></div>`;
+    RITUELS.forEach((r,i)=>{if(!g[3].includes(r[1]))return;
+      h+=`<button class="rpick" onclick="ritPick(${i})"><div class="between"><b>${r[0]}</b><span class="pill">${r[2]} Énergie</span></div><div class="muted" style="text-align:left;margin-top:4px">${r[4]}</div><div style="text-align:left;margin-top:4px;font-size:12px">${RIT_RISK[r[3]]}</div></button>`});
+    return h;
+  }
+  /* étape 2 : préparation */
+  const custom=ritSel==='custom',m=custom?null:RITUELS[ritSel];
+  const rb=Math.min(30,(rit.sym+rit.herm+rit.mat)*10),pct=Math.max(1,Math.min(99,skillVal('Rituels Mystiques',c)+rb+(rit.tg===1?-20:0)));
+  const tgBtns=RIT_TGH.map((x,i)=>{const p=x.split('|');return`<button class="rbig ${rit.tg===i?'on':''}" onclick="ritSet('tg',${i})"><b>${p[0]}</b><small>${p[1]}</small></button>`}).join('');
+  const szBtns=[[2,'Mineur'],[4,'Modéré'],[8,'Majeur']].map(x=>`<button class="chip ${rit.sz===x[0]?'on':''}" onclick="ritSet('sz',${x[0]})">${x[1]} · ${x[0]} Énergie</button>`).join('');
+  let h=back(custom?0:1,custom?'Retour':'Autres modèles');
+  if(custom)h+=`<div class="card"><h3>✍ Mon rituel</h3><label>Nom</label><input value="${esc(rit.name||'')}" oninput="rit.name=this.value" placeholder="ex. Lueur de la bougie">
+    <label>Ce que je veux (intention)</label><input value="${esc(rit.intent||'')}" oninput="rit.intent=this.value" placeholder="ex. Voir qui est entré dans la pièce">
+    <label>Le geste qui le représente (symbolisme)</label><input value="${esc(rit.symTxt||'')}" oninput="rit.symTxt=this.value" placeholder="ex. Éteindre une bougie par personne"></div>
+    <div class="card"><h3>À qui je m'adresse ?</h3><div style="display:grid;gap:8px;margin-top:8px">${tgBtns}</div><h3 style="margin-top:12px">Puissance</h3><div class="chips" style="margin-top:6px">${szBtns}</div></div>`;
+  else h+=`<div class="card"><h3>${m[0]}</h3>
+    <div style="margin-top:6px"><b>🎯 But :</b> ${m[4]}</div>
+    <div style="margin-top:6px"><b>🖐 Geste à faire en scène :</b> ${m[5]}</div>
+    <div style="margin-top:6px"><b>🧰 Matériel :</b> ${m[6]}</div>
+    <div style="margin-top:6px"><b>🗣 Phrase :</b> ${m[7]}</div>
+    <div style="margin-top:8px">${RIT_RISK[rit.tg]} · ${RIT_SZ[rit.sz]} (${rit.sz} Énergie)</div>
+    <details style="margin-top:8px"><summary style="color:var(--gold)">Changer la cible ou la puissance</summary><div style="display:grid;gap:8px;margin-top:8px">${tgBtns}</div><div class="chips" style="margin-top:8px">${szBtns}</div></details></div>`;
+  h+=`<div class="card"><h3>Ta préparation</h3><div class="muted">Coche seulement ce que tu fais vraiment en scène. Chaque case donne +10 % (max +30 %).</div>
+    <div style="display:grid;gap:8px;margin-top:8px">
+    <button class="rchk ${rit.sym?'on':''}" onclick="ritTog('sym')"><span>${rit.sym?'☑':'☐'}</span><div><b>J'ai fait le geste symbolique</b><small>Une action qui représente ce que je veux</small></div><em>+10 %</em></button>
+    <button class="rchk ${rit.herm?'on':''}" onclick="ritTog('herm')"><span>${rit.herm?'☑':'☐'}</span><div><b>Je récite en Hermès Ancien</b><small>La langue des rituels</small></div><em>+10 %</em></button>
+    <button class="rchk ${rit.mat?'on':''}" onclick="ritTog('mat')"><span>${rit.mat?'☑':'☐'}</span><div><b>J'ai le bon matériel</b><small>Bougies, sel, craie, selon le rituel</small></div><em>+10 %</em></button></div></div>
+  <div class="card rsum"><div class="muted">Chance de réussite</div><div class="rpct">${pct} %</div>
+    <div>Coût : <b>${rit.sz} Énergie</b> <span class="muted">(tu as ${c.spi})</span></div>
+    <div class="muted" style="margin-top:6px">${RIT_FAIL[rit.tg]}<br>Échec abyssal (00) : une entité répond.</div>
+    <button class="pri" style="width:100%;margin-top:12px;font-size:17px;padding:14px" onclick="doRitual()">🕯 Lancer le rituel</button></div>`;
   return h;
-}
-function ritUse(i){
-  const r=RITUELS[i];rit.sz=r[2];rit.tg=r[3];rit.sym=1;rit.mat=1;rit.herm=0;
-  window.scrollTo(0,0);sheet();toast(`Modèle « ${r[0]} » chargé. Bonus symbolisme et matériel appliqués : ajoute Hermès Ancien si tu le récites.`,'ok');
 }
 BOOK_P.push(['Idées de rituels',pp('Modèles pour t\'inspirer. Chaque rituel suit la Règle des Trois Éléments (Intention, Symbolisme, Cible). Les effets sont des suggestions : le Gardien décide.')+RIT_CATS.slice(1).map(cat=>pp('<b>— '+cat+' —</b>')+RITUELS.filter(r=>r[1]===cat).map(r=>ritCard(r,0,false)).join('')).join('')]);
 
@@ -1906,6 +1950,18 @@ const QUOTES=['La Potion ne te rend pas plus fort. Elle te rend plus proche.','T
 .hfoot{margin:18px 0 90px;text-align:center}
 .hfoot .row{justify-content:center;flex-wrap:wrap}
 .hfoot small{display:block;margin-top:10px;color:#7d7390;font-size:11px}
+/* assistant rituels */
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.rgoal{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;text-align:center;border-radius:16px;background:linear-gradient(160deg,rgba(110,50,180,.22),rgba(20,10,40,.8));border:1px solid rgba(160,110,255,.35)}
+.rgoal span{font-size:30px}.rgoal b{font-size:15px;color:var(--gold)}.rgoal small{font-size:11px;color:#a99dbd;line-height:1.3}
+.rgoal.own{grid-column:1/-1;border-style:dashed}
+.rpick{display:block;width:100%;margin:8px 0;padding:12px;border-radius:14px;background:rgba(20,10,40,.7);border:1px solid rgba(160,110,255,.3)}
+.rbig{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px;border-radius:12px;text-align:left}
+.rbig small{color:#a99dbd;font-size:12px}.rbig.on{background:var(--gold);color:#1a1005;border-color:var(--gold)}.rbig.on small{color:#3a2a10}
+.rchk{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;text-align:left}
+.rchk span{font-size:24px}.rchk div{flex:1}.rchk small{display:block;color:#a99dbd;font-size:12px}.rchk em{font-style:normal;color:var(--gold);font-weight:700}
+.rchk.on{border-color:var(--gold);background:rgba(216,178,106,.14)}
+.rsum{text-align:center;border-color:var(--gold)}.rpct{font-size:44px;font-family:Cinzel,Georgia,serif;color:var(--gold);line-height:1.1}
 /* barre du bas à 7 onglets */
 .navin button{font-size:10px;padding:8px 0 9px}
 .navin button span{font-size:20px}
