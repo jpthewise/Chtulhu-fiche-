@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0a0610">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -539,14 +539,14 @@ function showFree2D(n){
 
 
 /* ===================== DÉS 3D ===================== */
-const THREE_URL='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+const THREE_URL='three.min.js',THREE_CDN='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 let threeP=null;
 function loadThree(){
   if(window.THREE)return Promise.resolve(true);
   if(!threeP)threeP=new Promise(res=>{
     const s=document.createElement('script');s.src=THREE_URL;
     s.onload=()=>res(!!window.THREE);
-    s.onerror=()=>{threeP=null;res(false)};
+    s.onerror=()=>{if(s.src.indexOf('cdnjs')<0){const s2=document.createElement('script');s2.src=THREE_CDN;s2.onload=()=>res(!!window.THREE);s2.onerror=()=>{threeP=null;res(false)};document.head.appendChild(s2)}else{threeP=null;res(false)}};
     document.head.appendChild(s);
   });
   return Promise.race([threeP,new Promise(r=>setTimeout(()=>r(!!window.THREE),4000))]);
@@ -878,7 +878,10 @@ function toggleFx(){fxOn=!fxOn;try{localStorage.setItem('lotm2_fx',fxOn?'on':'of
 let chars=[];
 try{chars=JSON.parse(localStorage.getItem('lotm2_chars')||'[]')}catch(e){chars=[]}
 let curId=null,W=null,diff=0,advM=0,view='home';
-const save=()=>{try{localStorage.setItem('lotm2_chars',JSON.stringify(chars))}catch(e){alert('Stockage plein : retire une image.')}if(typeof cloudDirty==='function')cloudDirty()};
+const _snap={};
+const save=()=>{if(typeof undoTrack==='function')try{undoTrack()}catch(e){}
+  chars.forEach(c=>{const r=Object.assign({},c);delete r.updatedAt;delete r.lastOpen;const s=JSON.stringify(r);if(_snap[c.id]!==undefined&&_snap[c.id]!==s)c.updatedAt=Date.now();_snap[c.id]=s});
+  try{localStorage.setItem('lotm2_chars',JSON.stringify(chars))}catch(e){alert('Stockage plein : retire une image.')}if(typeof cloudDirty==='function')cloudDirty()};
 const cur=()=>chars.find(c=>c.id===curId);
 function logAdd(h){const c=cur();if(!c)return;c.log=c.log||[];c.log.unshift(h);c.log=c.log.slice(0,30);save()}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
@@ -1052,14 +1055,14 @@ function finishWiz(){
   c.destin=c.origin==='human'?2:0;c.digest=0;c.fate=0;c.digScen=0;c.ancreUsed=0;c.allyUsed=0;
   c.l=j.l;c.s=0;c.d=0;c.equip=j.eq;
   c.occultObj=(c.origin==='heir'&&c.heirPath==='rebellion')?'Objet hérité mineur (amulette, dague rituelle ou journal crypté)':'';
-  chars.push(c);save();W=null;openSheet(c.id);
+  c.schema=2;chars.push(c);save();W=null;openSheet(c.id);
 }
 
 /* ===================== FICHE ===================== */
 let tab='jeu',skQ='',skCat=0,lastFree=null,ltTimer=null;
 const fd={n:100,cnt:1,mod:0,busy:false};
 const DICE_OPTS=[[1,4],[1,6],[2,6],[1,8],[1,10],[1,12],[1,20],[1,100]];
-function openSheet(id){curId=id;{const cc=chars.find(x=>x.id===id);if(cc)cc.lastOpen=Date.now()}view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;skG='';lastFree=null;for(const k in pilRev)delete pilRev[k];sheet()}
+function openSheet(id){curId=id;{const cc=chars.find(x=>x.id===id);if(cc)cc.lastOpen=Date.now()}view='sheet';diff=0;advM=0;tab='jeu';skQ='';skCat=0;skG='';lastFree=null;for(const k in pilRev)delete pilRev[k];if(typeof undoReset==='function')undoReset();sheet()}
 function setTab(t){tab=t;window.scrollTo(0,0);sheet()}
 function bar(v,max,col){return`<div class="bar"><i style="width:${max?Math.max(0,Math.min(100,v/max*100)):0}%;background:${col}"></i></div>`}
 function modSeg(){
@@ -1424,7 +1427,7 @@ function rollInline(){
     const e=document.getElementById('rv');
     if(e){e.textContent=sum;e.classList.remove('pop');void e.offsetWidth;e.classList.add('pop')}
     logAdd(`${label} → <b>${sum}</b>${rolls.length>1?' <span class="muted">('+rolls.join(' + ')+')</span>':''}`);
-    shareRoll({kind:'dice',label,txt:String(sum)+(rolls.length>1?' ('+rolls.join('+')+')':'')});
+    shareRoll({kind:'dice',label,sp:rolls.map(x=>[n,x]),txt:String(sum)+(rolls.length>1?' ('+rolls.join('+')+')':'')});
   };
   setTimeout(fin,3500);
   loadThree().then(ok=>{
@@ -1467,7 +1470,8 @@ function rollCheck(label,t,o){
 function editMenu(){
   openOv(`<h2>Options</h2>
   <button class="pri" style="width:100%" onclick="closeOv();setTimeout(()=>portraitPicker(false),60)">🎭 Visages pré-tirés</button><label style="text-align:left">Ou importer une image</label><input type="file" accept="image/*" onchange="loadImg(this,false);closeOv()">
-  <div class="row" style="margin-top:14px"><button onclick="toggleFx()">Effets : ${fxOn?'activés':'désactivés'}</button></div>
+  <div class="row" style="margin-top:14px"><button onclick="undoDo(-1)">↩ Annuler</button><button onclick="undoDo(1)">↪ Rétablir</button></div><div class="row" style="margin-top:8px"><button onclick="fsStep(-1)">A−</button><button onclick="fsStep(1)">A+</button><button onclick="closeOv();printSheet()">🖨 Imprimer</button></div>
+  <div class="row" style="margin-top:8px"><button onclick="toggleFx()">Effets : ${fxOn?'activés':'désactivés'}</button></div>
   ${sess?'<div class="row" style="margin-top:8px"><button onclick="gameMenu()">Partie '+sess.code+'</button></div>':''}
   <div class="row" style="margin-top:8px"><button onclick="closeOv()">Fermer</button><button class="dng" onclick="delChar()">Supprimer</button></div>`);
 }
@@ -1503,7 +1507,7 @@ function rollDmg(label,cnt,n,cb,o){
   diceOv(label,cnt+'d'+n+(o.sub?' · '+o.sub:''),specs,String(sum),rolls.length>1?rolls.join(' + ')+' = '+sum:'',()=>{
     if(view==='sheet'&&cur()){
       logAdd(`${esc(label)} (${cnt}d${n}) → <b>${sum}</b>${rolls.length>1?' <span class="muted">('+rolls.join(' + ')+')</span>':''}`);
-      if(!o.noShare)shareRoll({kind:'dice',label:label+' ('+cnt+'d'+n+')',txt:String(sum)+(rolls.length>1?' ('+rolls.join('+')+')':'')});
+      if(!o.noShare)shareRoll({kind:'dice',label:label+' ('+cnt+'d'+n+')',sp:rolls.map(x=>[n,x]),txt:String(sum)+(rolls.length>1?' ('+rolls.join('+')+')':'')});
     }
     cb(sum,rolls);
   },o.after);
@@ -1950,7 +1954,7 @@ function charCard(c,first){
 }
 function exportChars(){
   if(!chars.length){toast('Aucun personnage à sauvegarder.','bad');return}
-  const blob=new Blob([JSON.stringify({app:'lotm2',v:1,chars},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'lotm2',v:1,schema:2,chars},null,1)],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='anormalite-personnages.json';
   document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},2500);toast('Fichier de sauvegarde créé.','ok');
 }
@@ -1972,7 +1976,7 @@ function home(){
     const arr=[...chars].sort((a,b)=>(b.lastOpen||0)-(a.lastOpen||0));
     arr.forEach((c,i)=>{h+=charCard(c,i===0)})}
   h+=`<div class="hfoot"><div class="row"><button class="sm" onclick="exportChars()">⬇ Sauvegarder mes personnages</button><button class="sm" onclick="document.getElementById('impf').click()">⬆ Importer</button><input id="impf" type="file" accept=".json,application/json" style="display:none" onchange="importChars(this)"></div><small>Chroniques de l'Anormalité · jeu privé entre amis</small></div>`;
-  h+=`<div class="fab"><button class="pri" onclick="newChar()">+ Nouveau Transcendant</button></div>`;
+  h+=`<div class="hfoot"><div class="row"><button class="sm" onclick="tuto(0)">❓ Aide</button><button class="sm" onclick="fsStep(-1)">A−</button><button class="sm" onclick="fsStep(1)">A+</button></div></div><div class="fab"><div class="row"><button class="pri" onclick="newChar()">+ Nouveau Transcendant</button><button style="flex:none" onclick="quickChar()">⚡ Rapide</button></div></div>`;
   document.getElementById('app').innerHTML=h;applyFx();homeQuote();
   if(user&&hasCloud())loadSessions();
 }
@@ -2363,6 +2367,173 @@ function digCard(c,d,P,dg,full){
 .digc.full{border-color:var(--gold);box-shadow:0 0 22px rgba(216,178,106,.45)}
 `;document.head.appendChild(st)})();
 
+
+/* ===================== FIABILITÉ, CONFORT, ACCESSIBILITÉ ===================== */
+function migrateChar(c){
+  const v=c.schema||1;
+  if(v<2){c.fate=c.fate||0;c.digScen=c.digScen||0;c.ancreUsed=c.ancreUsed||0;c.allyUsed=c.allyUsed||0;c.seq=c.seq||9}
+  c.schema=2;return c;
+}
+/* ---- annuler / rétablir (PV, Énergie, Corruption, Destin, Digestion…) ---- */
+const UK=['hp','spi','cor','destin','fate','digest','digScen','ancreUsed','allyUsed'];
+const UNDO={id:null,prev:null,st:[],re:[],busy:false,t:null};
+const vsnap=c=>{const o={seq:c.seq};UK.forEach(k=>o[k]=c[k]||0);return o};
+function undoReset(){const c=cur();UNDO.id=c?c.id:null;UNDO.prev=c?vsnap(c):null;UNDO.st=[];UNDO.re=[];undoBar(false)}
+function undoTrack(){
+  if(UNDO.busy)return;const c=cur();
+  if(!c){UNDO.id=null;return}
+  if(c.id!==UNDO.id){undoReset();return}
+  const s=vsnap(c);
+  if(UNDO.prev&&s.seq!==UNDO.prev.seq){UNDO.st=[];UNDO.re=[];UNDO.prev=s;return}
+  if(UNDO.prev&&JSON.stringify(s)!==JSON.stringify(UNDO.prev)){UNDO.st.push(UNDO.prev);if(UNDO.st.length>30)UNDO.st.shift();UNDO.re=[];undoBar(true)}
+  UNDO.prev=s;
+}
+function undoBar(show){
+  let b=document.getElementById('undobar');
+  if(!show||!UNDO.st.length&&!UNDO.re.length){if(b)b.remove();return}
+  if(!b){b=document.createElement('div');b.id='undobar';document.body.appendChild(b)}
+  b.innerHTML=`<button onclick="undoDo(-1)" ${UNDO.st.length?'':'disabled'}>↩ Annuler</button>${UNDO.re.length?'<button onclick="undoDo(1)">↪</button>':''}`;
+  clearTimeout(UNDO.t);UNDO.t=setTimeout(()=>{const x=document.getElementById('undobar');if(x)x.remove()},9000);
+}
+function undoDo(dir){
+  const c=cur();if(!c)return;
+  const from=dir<0?UNDO.st:UNDO.re,to=dir<0?UNDO.re:UNDO.st;
+  if(!from.length){toast(dir<0?'Rien à annuler.':'Rien à rétablir.','bad');return}
+  const now=vsnap(c),t=from.pop();to.push(now);
+  UNDO.busy=true;UK.forEach(k=>{c[k]=t[k]});save();UNDO.busy=false;UNDO.prev=vsnap(c);
+  closeOv&&ovOpen()&&closeOv();
+  if(sess&&sess.role==='player')pushPub();
+  toast(dir<0?'↩ Action annulée.':'↪ Action rétablie.','ok');undoBar(true);
+  if(view==='sheet'){const y=window.scrollY;sheet();window.scrollTo(0,y)}
+}
+/* ---- récapitulatif repos / nouveau scénario ---- */
+function recapDiff(b,a,c){
+  const L=[['hp','PV'],['spi','Énergie'],['cor','Corruption'],['fate','Forcer le destin utilisés'],['destin','Points de Destin'],['digScen','Digestion du scénario'],['ancreUsed','Ancre'],['allyUsed','Soutien allié']];
+  return L.filter(x=>b[x[0]]!==a[x[0]]).map(x=>`<div class="between"><span>${x[1]}</span><b>${fmt(b[x[0]])} → ${fmt(a[x[0]])}</b></div>`).join('');
+}
+(function(){
+  const _rest=rest,_ns=newScenario;
+  const wrap=(fn,title)=>function(){
+    const c=cur(),b=vsnap(c);fn.apply(this,arguments);
+    const c2=cur();if(!c2)return;const h=recapDiff(b,vsnap(c2));
+    if(h)setTimeout(()=>{if(!ovOpen())openOv(`<h2>${title}</h2><div style="margin:8px 0;display:grid;gap:6px">${h}</div><button class="pri" style="width:100%" onclick="closeOv()">OK</button>`)},400);
+  };
+  rest=wrap(_rest,'Repos terminé');newScenario=wrap(_ns,'Nouveau scénario');
+})();
+/* ---- accessibilité : taille du texte, mouvement réduit ---- */
+let FS=1;try{FS=parseFloat(localStorage.getItem('lotm2_fs'))||1}catch(e){}
+function fsApply(){document.body.style.zoom=FS===1?'':FS}
+function fsStep(d){FS=Math.max(.85,Math.min(1.4,Math.round((FS+d*.1)*100)/100));try{localStorage.setItem('lotm2_fs',FS)}catch(e){}fsApply();toast('Taille du texte : '+Math.round(FS*100)+' %','ok')}
+const RM=(()=>{try{return matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){return false}})();
+try{if(RM&&localStorage.getItem('lotm2_fx')==null)fxOn=false}catch(e){}
+if(RM&&typeof tensionSched==='function'){const _t=tensionSched;tensionSched=function(){}}
+/* ---- perso rapide ---- */
+const QNAMES=['Elias Vance','Mira Holloway','Tobias Crane','Selene Marrow','Auguste Pell','Ines Corvin','Dorian Wick','Livia Ashby','Cassian Rook','Odette Fenn','Lucien Marsh','Wren Alder'];
+const QANCH={'Une personne':['Ma petite sœur','Un vieil ami','Mon mentor'],'Un lieu':['L\'orphelinat de mon enfance','Ma chambre louée','La vieille bibliothèque'],'Un objet':['La montre de mon père','Mon journal intime','Un médaillon usé']};
+function quickChar(){
+  newChar();const c=W.c,pk=o=>{const k=Array.isArray(o)?o:Object.keys(o);return k[Math.floor(Math.random()*k.length)]};
+  c.name=pk(QNAMES);c.origin=pk(ORIGINS);c.base={};PIL.forEach(k=>c.base[k]=rollPil());
+  if(c.origin==='heir'){c.base.SPI=Math.max(rollPil(),rollPil());c.heirPath=pk(['harmonie','rebellion'])}
+  c.rerolled=true;c.past=pk(PASTS);c.job=pk(JOBS);c.pts={};c.extra=[];
+  const names=SKILLS.map(x=>x[0]).sort(()=>Math.random()-.5);
+  for(let i=0;i<names.length&&(c.extra||[]).length<dupCount(c);i++)togExtra(names[i]);
+  c.path=pk(PATHS);c.anchorType=pk(['Une personne','Un lieu','Un objet']);c.anchor=pk(QANCH[c.anchorType]);
+  c.img=portraitSvg(PORTRAITS[Math.floor(Math.random()*PORTRAITS.length)].o);
+  finishWiz();toast('Personnage prêt à jouer : '+esc(c.name)+'. Tu peux tout modifier.','ok');
+}
+/* ---- tutoriel ---- */
+const TUTO=[['🕯','Crée ton Transcendant','« + Nouveau Transcendant » te guide en 9 étapes. Pressé ? « ⚡ Rapide » génère un personnage prêt à jouer en un tap.'],
+['🎲','Joue d\'un doigt','Touche une carte de Pilier ou une compétence pour lancer les dés. PV, Énergie et Corruption se règlent sur l\'onglet Jeu ; un tap raté se rattrape avec ↩ Annuler.'],
+['👥','Joue à plusieurs','Crée un compte, puis rejoins la partie du Gardien avec son code ou son lien d\'invitation. Tout le monde voit les jets de la table.']];
+function tuto(i){
+  const t=TUTO[i];if(!t){try{localStorage.setItem('lotm2_tuto','1')}catch(e){}closeOv();return}
+  openOv(`<div style="text-align:center"><div style="font-size:54px">${t[0]}</div><h2>${t[1]}</h2><div class="muted" style="margin:8px 0 16px">${t[2]}</div><div class="muted">${i+1} / ${TUTO.length}</div></div>
+  <div class="row" style="margin-top:12px"><button onclick="tuto(${TUTO.length})">Passer</button><button class="pri" onclick="tuto(${i+1})">${i===TUTO.length-1?'C\'est parti':'Suivant'}</button></div>`);
+}
+window.addEventListener('load',()=>{let s=null;try{s=localStorage.getItem('lotm2_tuto')}catch(e){}if(!s&&!chars.length)setTimeout(()=>{if(view==='home'&&!ovOpen())tuto(0)},1200);fsApply()});
+/* ---- impression / PDF ---- */
+function printSheet(){if(view!=='sheet'){toast('Ouvre un personnage d\'abord.','bad');return}tab='fiche';sheet();setTimeout(()=>window.print(),500)}
+/* ---- lien d'invitation ---- */
+const INV=(()=>{try{return (new URLSearchParams(location.search).get('join')||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8)}catch(e){return ''}})();
+function inviteLink(){if(!sess)return;const u=location.origin+location.pathname+'?join='+sess.code;
+  if(navigator.share)navigator.share({title:'Chroniques de l\'Anormalité',text:'Rejoins ma partie !',url:u}).catch(()=>{});
+  else if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>toast('Lien copié.','ok'),()=>prompt('Copie ce lien :',u));else prompt('Copie ce lien :',u)}
+(function(){const _h=home;let said=false;home=function(){_h.apply(this,arguments);
+  if(INV){const e=document.getElementById('jn_c');if(e){e.value=INV;if(!said){said=true;toast('Code '+INV+' prêt : choisis ton personnage puis « Rejoindre ».','ok')}}else if(!said){said=true;toast('Connecte-toi pour rejoindre la partie '+INV+'.','ok')}}}})();
+/* ---- réseau ---- */
+let syncWarn=0;
+function syncFail(){if(Date.now()-syncWarn>30000){syncWarn=Date.now();toast('Synchro impossible pour l\'instant. Tes changements restent sur l\'appareil et partiront au retour du réseau.','bad')}}
+window.addEventListener('online',()=>{toast('Réseau de retour : synchronisation…','ok');if(typeof cloudDirty==='function')cloudDirty()});
+window.addEventListener('offline',()=>toast('Hors ligne : tout est gardé sur l\'appareil.','bad'));
+(function(){const st=document.createElement('style');st.textContent=`
+#undobar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px;background:rgba(20,9,31,.96);border:1px solid var(--gold);border-radius:99px;padding:6px 10px;box-shadow:0 4px 20px #000}
+#undobar button{padding:8px 16px;border-radius:99px;font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+@media print{.nav,.fab,#undobar,#toasts,#ov,canvas,button,.hfoot,.fxlayer,.hdr .sm{display:none!important}
+ html,body,*{background:#fff!important;color:#000!important;box-shadow:none!important;text-shadow:none!important;animation:none!important;filter:none!important;border-color:#999!important}
+ body{zoom:1!important}.card{break-inside:avoid;border:1px solid #999!important}.muted{color:#444!important}}
+`;document.head.appendChild(st)})();
+
+/* ===================== JETS DES AUTRES : dés animés pour toute la table ===================== */
+const specQ=[];let specBusy=false;
+const SPEC_OK=[4,6,8,10,12,20,100];
+function specClean(sp){
+  if(!Array.isArray(sp))return null;
+  const o=[];
+  for(const p of sp.slice(0,8)){
+    if(!Array.isArray(p))return null;
+    const n=+p[0],v=+p[1];
+    if(!SPEC_OK.includes(n)||!(v>=1&&v<=n))return null;
+    o.push([n,Math.floor(v)]);
+  }
+  return o.length?o:null;
+}
+function specPlay(r){
+  if(!r)return false;
+  let item=null;
+  if(r.kind==='check'){
+    const roll=Math.floor(+r.roll),t=+r.t;
+    if(!(roll>=1&&roll<=100)||!isFinite(t))return false;
+    item={k:'check',name:r.name,label:r.label,t,roll,lvl:LBL[r.lvl]?r.lvl:grade(roll,t)};
+  }else if(r.kind==='dice'||r.kind==='dmg'){
+    const sp=specClean(r.sp);if(!sp)return false;
+    item={k:'dice',name:r.name,label:r.label,txt:String(r.txt||''),sp};
+  }else return false;
+  specQ.push(item);if(specQ.length>4)specQ.shift();
+  specPump();return true;
+}
+function specPump(){
+  if(specBusy||!specQ.length)return;
+  if(ovOpen()||view==='wiz'){setTimeout(specPump,900);return}
+  const it=specQ.shift();specBusy=true;
+  const head=`<span id="specmark">👁 ${esc(it.name||'?')}</span>`;
+  const done=()=>{
+    setTimeout(()=>{if(document.getElementById('specmark')&&ovOpen())closeOv()},4200);
+  };
+  const watch=setInterval(()=>{if(!document.getElementById('specmark')||!ovOpen()){clearInterval(watch);specBusy=false;setTimeout(specPump,400)}},300);
+  loadThree().then(ok=>{
+    if(it.k==='check'){
+      const rr={rs:[{roll:it.roll}],idx:0,roll:it.roll,lvl:it.lvl};
+      openOv(checkHtml(head+' — '+esc(it.label),it.t,0,{},'<div class="stage" id="stage"></div>'));
+      const st=document.getElementById('stage');
+      if(!ok||!st){landFx(rr,{});done();return}
+      const tens=Math.floor((it.roll%100)/10),units=it.roll%10;
+      throwDice(st,[{type:10,color:C_BODY,glow:G_TENS,labels:TENS,result:TENS[tens]},{type:10,color:C_BODY,glow:G_UNITS,labels:UNITS,result:UNITS[units]}],()=>{landFx(rr,{});done()});
+    }else{
+      const specs=[];
+      it.sp.forEach(p=>{
+        if(p[0]===100){const v=p[1]%100;specs.push({type:10,color:C_BODY,glow:G_TENS,labels:TENS,result:TENS[Math.floor(v/10)]},{type:10,color:C_BODY,glow:G_UNITS,labels:UNITS,result:UNITS[v%10]})}
+        else specs.push({type:p[0],color:C_BODY,glow:G_FREE,labels:Array.from({length:p[0]},(_,i)=>String(i+1)),result:String(p[1])});
+      });
+      openOv(`<h2>${head}</h2><div class="muted">${esc(it.label)}</div><div class="stage" id="stage"></div><div class="big" id="tot">&nbsp;</div><div class="res" id="res"></div><button class="pri" id="okb" style="margin-top:12px" onclick="closeOv()">OK</button>`);
+      const fin=()=>{const tot=document.getElementById('tot'),res=document.getElementById('res');if(!tot)return;const m=it.txt.match(/^(\S+)\s*(.*)$/)||[];tot.textContent=m[1]||it.txt;if(res){res.textContent=m[2]||'';res.className='res show'}done()};
+      const st=document.getElementById('stage');
+      if(!ok||!st){fin();return}
+      throwDice(st,specs,fin);
+    }
+  });
+}
+
 /* ===================== MULTIJOUEUR : COMPTE, PARTIES, GARDIEN ===================== */
 let user=null,sess=null,gameData={meta:null,members:{},pub:{},rolls:[],gm:{},sheets:{}};
 let pendingUi=false,unsub=null,sheetUnsubs={},seenRolls=null,gmSecret=true,gtab='players',gOpen={},gmPending=false,syncT=null,sheetT=null,cloudInited=false,monImg=null;
@@ -2373,13 +2544,14 @@ const val=id=>{const e=document.getElementById(id);return e?e.value:''};
 const toObj=a=>Array.isArray(a)?Object.fromEntries(a.map((v,i)=>[i,v]).filter(x=>x[1]!=null)):(a&&typeof a==='object'?a:{});
 const toArr=a=>Array.isArray(a)?a.filter(x=>x!=null):Object.values(a||{});
 function normChar(c){
-  c=c||{};
+  c=migrateChar(c||{});
   c.base=toObj(c.base);c.pts=toObj(c.pts);c.fav=toObj(c.fav);
   c.log=toArr(c.log);c.prof=toArr(c.prof);c.extra=toArr(c.extra);c.seq=c.seq||9;c.lang=c.lang||'';
   ['notes','name','player','concept','anchor','anchorType','equip','occultObj','origin','past','job','path','heirPath','img'].forEach(k=>{c[k]=c[k]||''});
   ['l','s','d','digest','destin','cor','hp','spi','age','hpBonus','fate','digScen','ancreUsed','allyUsed','armor'].forEach(k=>{c[k]=c[k]||0});
   return c;
 }
+chars=chars.map(normChar);
 function toast(html,cls){
   const t=document.getElementById('toasts');if(!t)return;
   const e=document.createElement('div');e.className='toast '+(cls||'');e.innerHTML=html;t.appendChild(e);
@@ -2399,7 +2571,7 @@ function cloudErr(e){
 function cloudDirty(){
   if(hasCloud()&&user){
     clearTimeout(syncT);
-    syncT=setTimeout(()=>{const o={};chars.forEach(c=>o[c.id]=c);Cloud.saveChars(o).catch(()=>{})},1200);
+    syncT=setTimeout(()=>{const o={};chars.forEach(c=>o[c.id]=c);Cloud.saveChars(o).catch(()=>{syncFail()})},1200);
   }
   if(sess&&sess.role==='player'){
     clearTimeout(sheetT);
@@ -2412,7 +2584,8 @@ async function syncChars(){
     Object.keys(cl||{}).forEach(id=>{
       const n=normChar(cl[id]);n.id=id;
       const i=chars.findIndex(c=>c.id===id);
-      if(i>=0)chars[i]=n;else chars.push(n);
+      if(i>=0){if((chars[i].updatedAt||0)>(n.updatedAt||0))return;chars[i]=n}else chars.push(n);
+      {const r=Object.assign({},n);delete r.updatedAt;delete r.lastOpen;_snap[id]=JSON.stringify(r)}
     });
     save();
   }catch(e){toast(cloudErr(e),'bad')}
@@ -2533,7 +2706,8 @@ function gameMenu(){
   openOv(`<h2>${esc(gameData.meta&&gameData.meta.name||'Partie')}</h2>
   <div class="muted">Code de la partie</div><div class="big code">${esc(sess.code)}</div>
   <div class="muted">${sess.role==='gm'?'Tu es le Gardien.':'Tu joues '+esc((sessChar()||{}).name||'')}</div>
-  <div class="row" style="margin-top:14px"><button onclick="closeOv()">Fermer</button><button class="dng" onclick="leaveNow()">Quitter</button></div>`);
+  <div class="row" style="margin-top:14px"><button onclick="inviteLink()">🔗 Lien d'invitation</button></div>
+  <div class="row" style="margin-top:8px"><button onclick="closeOv()">Fermer</button><button class="dng" onclick="leaveNow()">Quitter</button></div>`);
 }
 
 /* ---------- vitaux et fiche partagés ---------- */
@@ -2595,7 +2769,7 @@ function rollLine(r){
   const nm=`<b>${esc(r.name||'?')}</b>`;
   if(r.kind==='dice'||r.kind==='dmg'||r.kind==='power')return`${nm} ${esc(r.label)} → <b>${esc(r.txt)}</b>`;
   const ex=[diffTxt(r.diff||0),advTxt(r.adv||0)].filter(Boolean).join(', ');
-  return`${nm} — ${esc(r.label)} (${r.t}) → <b>${r.roll}</b> <span class="tag ${r.lvl}">${LBL[r.lvl]||''}</span>${ex?' <span class="muted">('+ex+')</span>':''}`;
+  return`${nm} — ${esc(r.label)} (${+r.t||0}) → <b>${+r.roll||0}</b> <span class="tag ${esc(r.lvl)}">${esc(LBL[r.lvl]||'')}</span>${ex?' <span class="muted">('+ex+')</span>':''}`;
 }
 function shareRoll(o){
   if(!sess||!hasCloud())return;
@@ -2606,7 +2780,7 @@ function shareRoll(o){
 function onRolls(a){
   gameData.rolls=a;
   if(seenRolls===null)seenRolls=new Set(a.map(x=>x.id));
-  else a.forEach(r=>{if(!seenRolls.has(r.id)){seenRolls.add(r.id);if(!user||r.uid!==user.uid)toast(rollLine(r),r.lvl||'')}});
+  else a.forEach(r=>{if(!seenRolls.has(r.id)){seenRolls.add(r.id);if(!user||r.uid!==user.uid){if(!specPlay(r))toast(rollLine(r),String(r.lvl||'').replace(/[^a-z0-9]/gi,''))}}});
   feedRefresh();
   if(view==='gm')gmRefresh('log');
 }
@@ -2721,7 +2895,7 @@ function monAtk(id,i){const m=monsters()[id],a=m&&monAtks(m)[i];if(!a||!a.s)retu
 function monDmg(id,i){
   const m=monsters()[id],a=m&&monAtks(m)[i];if(!a)return;
   const label=`${m.name} — ${a.n} (dégâts)`;
-  showDamage(label,a.d,res=>shareRoll({kind:'dmg',label,txt:String(res.sum)+(res.rolls.length>1?' ('+res.rolls.join('+')+(res.add?(res.add>0?'+':'')+res.add:'')+')':'')}));
+  showDamage(label,a.d,res=>shareRoll({kind:'dmg',label,sp:res.rolls.map(x=>[res.n,x]),txt:String(res.sum)+(res.rolls.length>1?' ('+res.rolls.join('+')+(res.add?(res.add>0?'+':'')+res.add:'')+')':'')}));
 }
 function parseExpr(s){
   s=String(s||'').replace(/\s/g,'').toLowerCase();
@@ -2743,7 +2917,7 @@ function showDamage(label,expr,onDone){
     const ids=playerIds().filter(u=>gameData.pub[u]);
     if(ab&&ids.length)ab.innerHTML=`<div class="muted" style="margin-bottom:6px">Appliquer ${sum} dégâts à :</div><div class="chips" style="justify-content:center">${ids.map(u=>`<button class="chip" onclick="applyDmg('${u}',${sum},this)">${esc(gameData.pub[u].name)}</button>`).join('')}</div>`;
     document.getElementById('okb').disabled=false;
-    onDone&&onDone({sum,rolls,add:e.add});
+    onDone&&onDone({sum,rolls,add:e.add,n:e.n});
   };
   const SUP=[4,6,8,10,12,20];
   if(e.cnt>0&&SUP.includes(e.n)&&e.cnt<=6){
