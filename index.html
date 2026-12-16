@@ -895,7 +895,8 @@ function newChar(){
   W={step:0,c:{id:'c'+Date.now(),name:'',player:'',age:25,img:'',concept:'',origin:'',base:{},rerolled:false,past:'',job:'',prof:[],extra:[],pts:{},path:'',heirPath:'harmonie',anchorType:'Une personne',anchor:'',seq:9,hpBonus:0,hp:0,spi:0,cor:0,digest:0,destin:0,fate:0,digScen:0,ancreUsed:0,allyUsed:0,armor:0,l:0,s:0,d:0,equip:'',lang:'',occultObj:'',notes:'',log:[],fav:{}}};
   view='wiz';renderWiz();applyFx();
 }
-const STEPS=['Identité','Origine','Piliers','Passé','Gagne-pain','Compétences','Voie','Ancre','Résumé'];
+const STEPS=['Concept','Piliers','Attributs','Ancre','Histoire','Compétences','Origine','Voie','Résumé'];
+const SID=['concept','pil','attr','anchor','hist','skills','origin','path','sum'];
 function wizHead(){
   return`<div class="between"><button class="sm" onclick="home()">✕</button><h2 style="margin:0">${STEPS[W.step]}</h2><span class="pill">${W.step+1}/${STEPS.length}</span></div>
   <div class="steps">${STEPS.map((_,i)=>`<i class="${i<=W.step?'on':''}"></i>`).join('')}</div>`;
@@ -904,45 +905,45 @@ const pickCard=(sel,onclick,title,sub,body)=>`<div class="card pick ${sel?'sel':
 const spent=c=>Object.values(c.pts||{}).reduce((a,b)=>a+b,0);
 function renderWiz(){
   const c=W.c;let h=wizHead(),ok=true;
-  const s=W.step;
-  if(s===0){
+  const id=SID[W.step],s=W.step;
+  if(id==='concept'){
     h+=`<div class="card"><div class="row" style="align-items:flex-start">
       ${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
       <div style="flex:1"><label style="margin-top:0">Portrait</label><button class="pri" style="width:100%" onclick="portraitPicker(true)">🎭 Choisir un visage pré-tiré</button><label>…ou importer ta propre image</label><input type="file" accept="image/*" onchange="loadImg(this,true)"></div></div>
       <label>Nom (style victorien)</label><input value="${esc(c.name)}" oninput="W.c.name=this.value;wizChk()" placeholder="ex. Élise Marchand">
       <label>Nom du joueur</label><input value="${esc(c.player)}" oninput="W.c.player=this.value">
       <label>Âge</label><input type="number" inputmode="numeric" value="${c.age}" oninput="W.c.age=parseInt(this.value)||0">
-      <label>Concept : qui étais-tu avant ? pourquoi avoir bu la Potion ?</label><textarea rows="4" oninput="W.c.concept=this.value" placeholder="Un médecin désabusé, un aristocrate ruiné, un criminel en fuite…">${esc(c.concept)}</textarea></div>
-      <div class="muted" style="margin-top:6px">Tu es une personne ordinaire brisée par le surnaturel, pas un héros classique.</div>`;
+      <label>Qui étais-tu avant ? (profession, vie d'avant)</label><textarea rows="3" oninput="W.c.concept=this.value" placeholder="Un médecin désabusé, un aristocrate ruiné, un criminel en fuite…">${esc(c.concept)}</textarea>
+      <label>Pourquoi as-tu bu la Potion ? (ta motivation)</label><textarea rows="3" oninput="W.c.motiv=this.value" placeholder="Sauver quelqu'un, fuir un passé, chercher la vérité, par désespoir…">${esc(c.motiv)}</textarea></div>
+      <div class="muted" style="margin-top:6px;text-align:center;font-style:italic">« Avant la Potion, tu n'étais personne d'extraordinaire. Ce qui compte, c'est ce que tu es prêt à perdre. »</div>`;
     ok=!!c.name.trim();
-  }else if(s===1){
+  }else if(id==='origin'){
     h+=`<div class="muted" style="margin:8px 0">Dans la Cinquième Époque, l'origine se lit dans le sang. C'est la fissure par laquelle la folie tentera d'entrer.</div>`;
     h+=Object.keys(ORIGINS).map(k=>{const o=ORIGINS[k];
       return pickCard(c.origin===k,`pickOrigin('${k}')`,o.n,o.sub+' — <i>'+o.q+'</i>',
       `<ul class="pl">${o.plus.map(x=>`<li class="ok">＋ ${x}</li>`).join('')}${o.minus.map(x=>`<li class="no">－ ${x}</li>`).join('')}</ul>`)}).join('');
     ok=!!c.origin;
-  }else if(s===2){
+  }else if(id==='pil'){
     const has=!!c.base.VIG,sum=PIL.reduce((a,k)=>a+(c.base[k]||0),0);
-    h+=`<div class="card"><div class="muted">Chaque Pilier : <b>35 + (1d10 × 5)</b>, soit entre 40 et 85.${c.origin==='heir'?'<br>Héritier : 2d10 pour la Spiritualité, garde le meilleur.':''}</div>
+    h+=`<div class="card"><div class="muted">Chaque Pilier : <b>35 + (1d10 × 5)</b>, soit entre 40 et 85.<br>L'Héritier aura un 2e jet de Spiritualité à l'étape Origine.</div>
       <div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:12px">${PIL.map(k=>`<div class="stat"><small>${PILN[k]}</small><b id="s_${k}">${c.base[k]||'—'}</b><span class="hf">${PILD[k]}</span></div>`).join('')}</div>
-      ${has?`<div class="muted" style="margin-top:10px">Total : <b>${sum}</b>${sum<330&&!c.rerolled?' — sous 330 : filet de sécurité, tu peux relancer le Pilier le plus bas (une fois).':''}</div>`:''}
-      <div class="row" style="margin-top:12px">${!has?`<button class="pri" onclick="rollPiliers()">🎲 Lancer les six Piliers</button>`:(sum<330&&!c.rerolled?`<button class="pri" onclick="rerollLow()">Filet de sécurité : relancer le plus bas</button>`:'')}</div></div>`;
+      ${has?`<div class="muted" style="margin-top:10px">Total : <b>${sum}</b> / 510</div>`:''}
+      ${has&&sum<330&&!c.rerolled?`<div class="filet"><b>🛟 Filet de sécurité</b><br>Ton total (${sum}) est sous 330. Tu as le droit de <b>relancer ton Pilier le plus bas</b>, une seule fois.</div>`:''}
+      <div class="row" style="margin-top:12px">${!has?`<button class="pri" onclick="rollPiliers()">🎲 Lancer les six Piliers</button>`:(sum<330&&!c.rerolled?`<button class="pri" onclick="rerollLow()">🎲 Relancer le plus bas</button>`:'')}</div></div>`;
     ok=has;
-  }else if(s===3){
-    h+=`<div class="muted" style="margin:8px 0">Ce que la vie t'a appris : 4 compétences à 40 %.</div>`;
+  }else if(id==='hist'){
+    h+=`<h3 style="margin:10px 4px 2px">1. Ton passé</h3><div class="muted" style="margin:0 4px 8px">Ce que la vie t'a appris : 4 compétences à 40 %.</div>`;
     h+=Object.keys(PASTS).map(k=>{const o=PASTS[k];return pickCard(c.past===k,`pickPast('${k}')`,o.n,o.sub,`<div style="margin-top:6px">${o.sk.join(' · ')}</div>`)}).join('');
-    ok=!!c.past;
-  }else if(s===4){
-    h+=`<div class="muted" style="margin:8px 0">Ta situation actuelle : 4 compétences à 40 %, argent et matériel.</div>`;
+    h+=`<h3 style="margin:18px 4px 2px">2. Ton gagne-pain</h3><div class="muted" style="margin:0 4px 8px">Ta situation actuelle : 4 compétences à 40 %, argent et matériel.</div>`;
     h+=Object.keys(JOBS).map(k=>{const o=JOBS[k];return pickCard(c.job===k,`pickJob('${k}')`,o.n,o.sub,`<div style="margin-top:6px">${o.sk.join(' · ')}</div><div class="muted" style="margin-top:6px">${o.l} £ · ${o.eq}${o.note?'<br><b>'+o.note+'</b>':''}</div>`)}).join('');
-    ok=!!c.job;
-  }else if(s===5){
+    ok=!!c.past&&!!c.job;
+  }else if(id==='skills'){
     const dup=dupCount(c);
     c.extra=(c.extra||[]).slice(0,dup);
     c.prof=profOf(c);
     const left=100-spent(c);
-    h+=`<div class="card"><div class="between"><div><h3>Points personnels</h3><div class="muted">100 points · 1 point = 1 % · max 70 % par compétence</div></div><div class="big code" style="font-size:34px">${left}</div></div>
-      <div class="muted" style="margin-top:8px">Tes 8 compétences de formation (★) partent à 40 %. Les compétences occultes passeront à 30 % avec ta première Potion : n'y mets rien.</div></div>`;
+    h+=`<div class="card stickp"><div class="between"><div><h3>Points restants</h3><div class="muted">100 points · 1 point = 1 % · plafond 70 %</div></div><div class="big code" style="font-size:38px;color:${left===0?'#7fe0a0':'var(--gold)'}">${left}</div></div><div class="ptbar"><i style="width:${100-left}%"></i></div>
+      <div class="muted" style="margin-top:8px">Tes 8 compétences de formation (★) partent à 40 %. Les compétences occultes s'ouvriront à 30 % à l'Éveil (choix de la Voie) : n'y mets rien.</div></div>`;
     if(dup>0){
       const free=SKILLS.filter(x=>x[2]!=='Occulte'&&!baseProf(c).includes(x[0]));
       h+=`<div class="card"><h3>Doublon : choisis ${dup} compétence${dup>1?'s':''} de remplacement</h3><div class="muted">Une compétence est apparue deux fois. Prends-en une autre à 40 % (${(c.extra||[]).length}/${dup}).</div>
@@ -951,24 +952,29 @@ function renderWiz(){
     ['Physique','Mental','Savoirs','Social'].forEach(cat=>{
       h+=`<div class="card"><h3>${cat}</h3>`+SKILLS.map((sk,i)=>({sk,i})).filter(x=>x.sk[2]===cat).map(x=>{
         const n=x.sk[0],v=skillRaw(n,c),pro=c.prof.includes(n);
-        return`<div class="atk"><div style="flex:1">${pro?'★ ':''}<b>${n}</b></div><button class="sm" onclick="adjSk(${x.i},-5)">−5</button><button class="sm" onclick="adjSk(${x.i},-1)">−1</button><b style="min-width:38px;text-align:center;font-size:18px">${v}</b><button class="sm" onclick="adjSk(${x.i},1)">+1</button><button class="sm" onclick="adjSk(${x.i},5)">+5</button></div>`}).join('')+`</div>`;
+        return`<div class="atk"><div style="flex:1">${pro?'★ ':''}<b>${n}</b><div class="skbar"><i style="width:${Math.min(100,v/70*100)}%"></i><u></u></div></div><button class="sm" onclick="adjSk(${x.i},-5)">−5</button><button class="sm" onclick="adjSk(${x.i},-1)">−1</button><b style="min-width:38px;text-align:center;font-size:18px">${v}</b><button class="sm" onclick="adjSk(${x.i},1)">+1</button><button class="sm" onclick="adjSk(${x.i},5)">+5</button></div>`}).join('')+`</div>`;
     });
-    h+=`<div class="card"><h3>Occulte (automatique à la Potion)</h3><div class="muted">Rituels Mystiques · Confection mystique · Savoir Occulte · Hermès Ancien : 30 %</div></div>`;
+    h+=`<div class="card"><h3>🔒 Occulte</h3><div class="muted">Les compétences occultes se révèlent à l'Éveil, quand tu choisiras ta Voie.</div></div>`;
     ok=(c.extra||[]).length===dup;
-  }else if(s===6){
+  }else if(id==='path'){
     h+=`<div class="muted" style="margin:8px 0">Tu choisis ton point de départ (Séquence 9), mais pas la destination. L'escalier est tordu : pour digérer les potions suivantes, tu devras jouer des rôles souvent opposés à celui d'aujourd'hui. Les pouvoirs des Séquences 8 à 5 se débloquent en montant.</div>`;
     h+=PATH_IDS.map(k=>{const p=PATHS[k];
       return pickCard(c.path===k,`W.c.path='${k}';renderWiz()`,p.n+(p.exp?' <small class="muted">(exp.)</small>':''),p.v,`<div style="margin-top:6px">${p.d}</div>${c.path===k?`<ul class="pl" style="margin-top:8px">${p.pw.map(x=>`<li><b>${x[0]}</b> <span class="muted">(${x[1]}${x[2]?' · '+costTxt(x[2]):''})</span><br><span class="muted">${x[3]}</span></li>`).join('')}</ul>`:'<div class="muted" style="margin-top:4px">Touche pour voir les pouvoirs.</div>'}`)}).join('');
     if(c.origin==='heir')h+=`<div class="card"><h3>Choix de l'héritage</h3>
       <div class="chips" style="margin-top:8px"><button class="chip ${c.heirPath==='harmonie'?'on':''}" onclick="W.c.heirPath='harmonie';renderWiz()">Harmonie</button><button class="chip ${c.heirPath==='rebellion'?'on':''}" onclick="W.c.heirPath='rebellion';renderWiz()">Rébellion</button></div>
       <div class="muted" style="margin-top:8px">${c.heirPath==='harmonie'?'Même Voie que ton ancêtre : Résonance sanguine (Digestion jusqu\'à 4 points par scénario).':'Autre Voie : tu perds la Résonance mais commences avec un Objet Hérité Mineur (amulette, dague rituelle ou journal crypté).'}</div></div>`;
+    if(c.path)h+=`<div class="card eveil"><h3>✨ L'Éveil</h3><div class="muted">Ta Voie est choisie : les compétences occultes s'ouvrent à <b>30 %</b>.</div><div style="margin-top:6px">Rituels Mystiques · Confection mystique · Savoir Occulte · Hermès Ancien</div></div>`;
     ok=!!c.path;
-  }else if(s===7){
-    h+=`<div class="card"><div class="muted">La Corruption cherchera à effacer ton humanité. Pour résister, accroche-toi à quelque chose de réel. Tant que ton Ancre existe, tu peux réduire ta Corruption entre les scénarios. La perdre te fait glisser beaucoup plus vite.</div>
+  }else if(id==='anchor'){
+    h+=`<div class="card"><div class="big" style="font-size:20px;text-align:center;font-style:italic;color:var(--gold)">« C'est ce qui te garde humain. »</div><div class="muted" style="margin-top:8px">La Corruption cherchera à effacer ton humanité. Pour résister, accroche-toi à quelque chose de réel. Tant que ton Ancre existe, tu peux réduire ta Corruption entre les scénarios. La perdre te fait glisser beaucoup plus vite.</div>
       <div class="chips" style="margin-top:10px">${['Une personne','Un lieu','Un objet'].map(t=>`<button class="chip ${c.anchorType===t?'on':''}" onclick="W.c.anchorType='${t}';renderWiz()">${t}</button>`).join('')}</div>
       <label>${c.anchorType==='Une personne'?'Ex. : ta petite sœur, un amour perdu':c.anchorType==='Un lieu'?'Ex. : l\'orphelinat de ton enfance, ton bureau':'Ex. : la montre de ton père, ton journal intime'}</label>
       <input value="${esc(c.anchor)}" oninput="W.c.anchor=this.value;wizChk()"></div>`;
     ok=!!c.anchor.trim();
+  }else if(id==='attr'){
+    const d=derive(c);
+    h+=`<div class="muted" style="margin:8px 0">Voici ce que tes six Piliers donnent. Rien à régler : tout est calculé pour toi.</div><div class="card"><div class="grid" style="grid-template-columns:repeat(3,1fr)">${PIL.map(k=>`<div class="stat"><small>${PILN[k]}</small><b>${c.base[k]}</b></div>`).join('')}</div></div>
+    <div class="card"><div class="grid" style="grid-template-columns:repeat(2,1fr)"><div class="stat"><small>Points de vie</small><b>${d.hpMax}</b></div><div class="stat"><small>Énergie</small><b>${d.spiMax}</b></div><div class="stat"><small>Volonté</small><b>${d.vol}</b></div><div class="stat"><small>Initiative</small><b>${d.init}</b></div></div><div class="muted" style="margin-top:8px">Bonus de dégâts : ${d.db} · Ces valeurs peuvent bouger d'un cran selon ton Origine et ton gagne-pain.</div></div>`;
   }else{
     const d=derive(c),P=PATHS[c.path],j=JOBS[c.job];
     h+=`<div class="card row" style="align-items:flex-start">${c.img?`<img class="avatar" src="${c.img}">`:`<div class="avatar ph">?</div>`}
@@ -977,24 +983,24 @@ function renderWiz(){
       <div class="muted" style="margin-top:10px">PV ${d.hpMax} · Énergie ${d.spiMax} · Volonté ${d.vol} · Initiative ${d.init} · Dégâts ${d.db}<br>Argent : ${j.l} £ · ${j.eq}</div></div>
       <div class="muted">Check-list : 6 Piliers ✔ dérivés ✔ origine ✔ 8 compétences à 40 % ✔ 100 points (${100-spent(c)} restants) ✔ occultes à 30 % ✔ pouvoirs de la Séquence 9 ✔ nom et Ancre ✔</div>`;
   }
-  h+=`<div class="row" style="margin-top:14px">${s>0?'<button onclick="wizGo(-1)">Retour</button>':''}${s<STEPS.length-1?`<button class="pri" id="wnext" ${wizOk()?'':'disabled'} onclick="wizGo(1)">Suivant</button>`:'<button class="pri" onclick="finishWiz()">Créer le personnage</button>'}</div>`;
+  h+=`<div class="row" style="margin-top:14px">${s>0?'<button onclick="wizGo(-1)">Retour</button>':''}${s<STEPS.length-1?`<button class="pri" id="wnext" ${wizOk()?'':'disabled'} onclick="wizGo(1)">Suivant</button>`:'<button class="pri" onclick="drinkPotion()">🧪 Boire la Potion</button>'}</div>`;
   document.getElementById('app').innerHTML=h;
 }
 function wizOk(){
-  const c=W.c,s=W.step;
-  if(s===0)return !!(c.name||'').trim();
-  if(s===1)return !!c.origin;
-  if(s===2)return !!(c.base&&c.base.VIG);
-  if(s===3)return !!c.past;
-  if(s===4)return !!c.job;
-  if(s===5)return (c.extra||[]).length===dupCount(c);
-  if(s===6)return !!c.path;
-  if(s===7)return !!(c.anchor||'').trim();
+  const c=W.c,id=SID[W.step];
+  if(id==='concept')return !!(c.name||'').trim();
+  if(id==='pil'||id==='attr')return !!(c.base&&c.base.VIG);
+  if(id==='anchor')return !!(c.anchor||'').trim();
+  if(id==='hist')return !!c.past&&!!c.job;
+  if(id==='skills')return (c.extra||[]).length===dupCount(c);
+  if(id==='origin')return !!c.origin;
+  if(id==='path')return !!c.path;
   return true;
 }
 function wizChk(){const b=document.getElementById('wnext');if(b)b.disabled=!wizOk()}
 function wizGo(v){W.step=Math.max(0,Math.min(STEPS.length-1,W.step+v));window.scrollTo(0,0);renderWiz()}
-function pickOrigin(k){if(W.c.origin!==k){W.c.origin=k;W.c.base={};W.c.rerolled=false}renderWiz()}
+function applyHeirSpi(c){if(c.spi0==null)return;c.base.SPI=c.origin==='heir'?Math.max(c.spi0,c.spiH||(c.spiH=rollPil())):c.spi0}
+function pickOrigin(k){const c=W.c;c.origin=k;applyHeirSpi(c);if(k==='heir'&&c.spiH)toast(`Héritier : 2e jet de Spiritualité ${c.spiH}, tu gardes le meilleur (${c.base.SPI}).`,'ok');renderWiz()}
 function pickPast(k){W.c.past=k;W.c.pts={};W.c.extra=[];renderWiz()}
 function pickJob(k){W.c.job=k;W.c.pts={};W.c.extra=[];renderWiz()}
 function togExtra(n){
@@ -1013,15 +1019,14 @@ const PILFACES=Array.from({length:10},(_,i)=>String(40+i*5));
 function pilSpec(v){return{type:10,color:C_BODY,glow:G_FREE,labels:PILFACES,result:String(v)}}
 function rollPiliers(){
   const c=W.c;
-  PIL.forEach(k=>c.base[k]=rollPil());
-  if(c.origin==='heir')c.base.SPI=Math.max(rollPil(),rollPil());
-  diceOv('Les six Piliers','35 + (1d10 × 5) chacun'+(c.origin==='heir'?' · Spiritualité : meilleur de 2':''),PIL.map(k=>pilSpec(c.base[k])),
+  PIL.forEach(k=>c.base[k]=rollPil());c.spi0=c.base.SPI;c.spiH=0;applyHeirSpi(c);
+  diceOv('Les six Piliers','35 + (1d10 × 5) chacun',PIL.map(k=>pilSpec(c.base[k])),
     'Total '+PIL.reduce((a,k)=>a+c.base[k],0),PIL.map(k=>k+' '+c.base[k]).join(' · '),null,renderWiz);
 }
 function rerollLow(){
   const c=W.c;let lo=PIL[0];PIL.forEach(k=>{if(c.base[k]<c.base[lo])lo=k});
-  let v=rollPil();if(c.origin==='heir'&&lo==='SPI')v=Math.max(v,rollPil());
-  c.base[lo]=v;c.rerolled=true;
+  let v=rollPil();
+  c.base[lo]=v;if(lo==='SPI'){c.spi0=v;c.spiH=0;applyHeirSpi(c);v=c.base.SPI}c.rerolled=true;
   diceOv('Filet de sécurité','Relance du Pilier le plus bas : '+PILN[lo],[pilSpec(v)],String(v),PILN[lo],null,renderWiz);
 }
 function adjSk(i,v){
@@ -1055,7 +1060,18 @@ function finishWiz(){
   c.destin=c.origin==='human'?2:0;c.digest=0;c.fate=0;c.digScen=0;c.ancreUsed=0;c.allyUsed=0;
   c.l=j.l;c.s=0;c.d=0;c.equip=j.eq;
   c.occultObj=(c.origin==='heir'&&c.heirPath==='rebellion')?'Objet hérité mineur (amulette, dague rituelle ou journal crypté)':'';
-  c.schema=2;chars.push(c);save();W=null;openSheet(c.id);
+  c.schema=2;delete c.spi0;delete c.spiH;chars.push(c);save();W=null;openSheet(c.id);
+}
+
+function drinkPotion(){
+  const c=W.c,P=PATHS[c.path],cor=c.origin==='human'?12:c.origin==='trans'?10:0;
+  try{navigator.vibrate&&navigator.vibrate([80,60,160])}catch(e){}
+  openOv(`<div class="potion"><div class="pflask">🧪</div><h2>Tu bois la Potion</h2><div class="muted">${esc(P.n)} · Séquence 9</div><div class="pline" id="pl1"></div><div class="pline" id="pl2"></div><div class="pline" id="pl3"></div></div>`);
+  const say=(id,t,d)=>setTimeout(()=>{const e=document.getElementById(id);if(e){e.textContent=t;e.classList.add('show')}},d);
+  say('pl1','Le liquide est glacé, puis il brûle.',700);
+  say('pl2','Quelque chose s\'éveille derrière tes yeux.',1900);
+  say('pl3',cor?'Corruption initiale : '+cor:'Tu restes lucide… pour l\'instant.',3100);
+  setTimeout(()=>{if(W&&document.getElementById('pl1')){closeOv();finishWiz()}},4400);
 }
 
 /* ===================== FICHE ===================== */
@@ -1277,7 +1293,7 @@ function tabFiche(c,d){
   <div class="card"><h3>Aide-mémoire : conflit</h3><div class="muted" style="margin-top:6px">Initiative (ACU + AGI) ÷ 2. Mouvement 10 m · Action Majeure · Charge (2ᵉ mouvement 20 m) · Viser (+20 % au Tir, tour complet). Contre le physique : Esquive ; contre le mental ou la magie : Volonté ou Résistance. Les attaques psychiques ignorent l'Esquive. Critique : dégâts doublés. Couverture légère +20 % d'Esquive, totale = immunité aux tirs.</div>
     ${ARMES.map(a=>`<div class="atk"><div style="flex:1"><b>${a[0]}</b><div class="muted">${a[2]}</div></div><b>${a[1]}</b></div>`).join('')}
     <div class="muted" style="margin-top:8px"><b>États :</b> Renversé −20 % physique (dépenser le Mouvement pour se relever) · Aveuglé −40 % si la vue compte · Engourdi : perd le Mouvement · Paniqué : fuit la source de peur (Volonté pour s'en sortir). Armure : manteau renforcé 1 point.</div></div>
-  <div class="card"><h3>Concept</h3><div class="muted" style="white-space:pre-wrap">${esc(c.concept)||'—'}</div></div>
+  <div class="card"><h3>Concept</h3><div class="muted" style="white-space:pre-wrap">${esc(c.concept)||'—'}</div>${c.motiv?`<h3 style="margin-top:10px">Motivation</h3><div class="muted" style="white-space:pre-wrap">${esc(c.motiv)}</div>`:''}</div>
   <div class="card"><h3>Notes / objectifs</h3><textarea rows="6" oninput="cur().notes=this.value;save()">${esc(c.notes)}</textarea></div>`;
 }
 
@@ -1765,54 +1781,85 @@ function tabRit(c,d){
 BOOK_P.push(['Idées de rituels',pp('Modèles pour t\'inspirer. Chaque rituel suit la Règle des Trois Éléments (Intention, Symbolisme, Cible). Les effets sont des suggestions : le Gardien décide.')+RIT_CATS.slice(1).map(cat=>pp('<b>— '+cat+' —</b>')+RITUELS.filter(r=>r[1]===cat).map(r=>ritCard(r,0,false)).join('')).join('')]);
 
 /* ===================== PORTRAITS PRÉ-TIRÉS ===================== */
+function hexMix(h,t,f){const n=x=>parseInt(h.substr(x,2),16),m=x=>parseInt(t.substr(x,2),16);const c=i=>Math.max(0,Math.min(255,Math.round(n(i)+(m(i)-n(i))*f)));return '#'+[1,3,5].map(i=>c(i).toString(16).padStart(2,'0')).join('')}
+const lite=(h,f)=>hexMix(h.length===7?h:'#888888','#ffffff',f),dark=(h,f)=>hexMix(h.length===7?h:'#888888','#000000',f);
+function portScene(sc,id,gl,bg2){
+  const sil='#05030a';let t='';
+  if(sc==='city'){t+=`<path d="M0 150 V118 h14 v-14 h8 v14 h10 v-26 l8-8 l8 8 v26 h12 v-34 h10 v-8 h6 v8 h8 v40 h14 v-18 h12 v-20 l10-10 l10 10 v20 h10 v-30 h8 v30 h14 v-24 h10 v24 h10 V150Z" fill="${sil}" opacity=".55"/>`;
+    for(let i=0;i<16;i++){t+=`<rect x="${(i*37+11)%190}" y="${96+((i*53)%48)}" width="3" height="4" fill="${gl}" opacity="${.35+(i%3)*.15}"/>`}
+    t+=`<ellipse cx="50" cy="140" rx="70" ry="10" fill="#fff" opacity=".07"/><ellipse cx="160" cy="132" rx="60" ry="8" fill="#fff" opacity=".06"/>`;
+    for(let i=0;i<22;i++){const x=(i*29+7)%200,y=(i*47)%130;t+=`<path d="M${x} ${y} l-3 11" stroke="#fff" stroke-opacity=".1" stroke-width=".6"/>`}}
+  else if(sc==='window'){t+=`<path d="M118 160 V54 Q118 30 143 30 Q168 30 168 54 V160Z" fill="${gl}" opacity=".2"/><path d="M122 160 V56 Q122 34 143 34 Q164 34 164 56 V160Z" fill="${gl}" opacity=".18"/><path d="M143 34 V160 M122 80 H164 M122 118 H164" stroke="${sil}" stroke-width="2.4" opacity=".7"/><path d="M118 160 L40 200 H150Z" fill="${gl}" opacity=".07"/>`}
+  else if(sc==='moon'){t+=`<path d="M0 160 Q20 120 30 100 M30 100 l-14-10 M30 100 l10-18 M200 150 Q180 110 176 84 M176 84 l12-8 M176 84 l-10-14" stroke="${sil}" stroke-width="3" fill="none" opacity=".7" stroke-linecap="round"/><path d="M0 70 Q40 56 80 66 T200 60" stroke="#fff" stroke-opacity=".07" stroke-width="12" fill="none"/>`}
+  else if(sc==='lab'){for(let i=0;i<7;i++){const x=10+i*28,h=18+(i*7)%14;t+=`<rect x="${x}" y="${110-h}" width="12" height="${h}" rx="3" fill="${gl}" opacity=".28"/><rect x="${x+3}" y="${106-h}" width="6" height="5" fill="${sil}" opacity=".5"/>`}t+=`<path d="M0 112 H200 M0 142 H200" stroke="${sil}" stroke-width="3" opacity=".6"/>`;for(let i=0;i<6;i++){const x=16+i*30;t+=`<rect x="${x}" y="${120-(i%2)*8}" width="10" height="${22+(i%2)*8}" rx="3" fill="${gl}" opacity=".2"/>`}}
+  else if(sc==='sea'){t+=`<path d="M0 118 H200" stroke="${gl}" stroke-opacity=".35" stroke-width="1.5"/><path d="M0 124 Q25 118 50 124 T100 124 T150 124 T200 124 V200 H0Z" fill="${sil}" opacity=".4"/><path d="M30 20 V118 M30 40 L90 118 M30 40 L-4 118 M150 10 V118 M150 30 L196 118" stroke="${sil}" stroke-width="1.6" opacity=".6"/>`}
+  else if(sc==='church'){t+=`<path d="M10 170 V70 Q10 36 40 36 Q70 36 70 70 V170 M130 170 V70 Q130 36 160 36 Q190 36 190 70 V170" stroke="${sil}" stroke-width="5" fill="${gl}" fill-opacity=".08" opacity=".7"/>`;for(let i=0;i<7;i++){const x=12+i*28,y=150+((i*17)%18);t+=`<circle cx="${x}" cy="${y}" r="4" fill="${gl}" opacity=".7"/><circle cx="${x}" cy="${y}" r="10" fill="${gl}" opacity=".14"/>`}}
+  return t;
+}
 function portraitSvg(o){
   const sk=o.skin,sh=o.shade||'#00000033',hr=o.hair,co=o.coat,gl=o.glow||'#d8b26a',eye=o.eye||'#2a1a10';
-  const id='p'+Math.random().toString(36).slice(2,7);
+  const id='p'+Math.random().toString(36).slice(2,7);const HRF=`url(#${id}r)`;
   let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><defs>
 <radialGradient id="${id}b" cx="50%" cy="38%" r="75%"><stop offset="0" stop-color="${o.bg1}"/><stop offset="1" stop-color="${o.bg2||'#07040c'}"/></radialGradient>
 <radialGradient id="${id}g" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="${gl}" stop-opacity=".55"/><stop offset="1" stop-color="${gl}" stop-opacity="0"/></radialGradient>
 <linearGradient id="${id}f" x1="0" x2="1"><stop offset="0" stop-color="${sk}"/><stop offset="1" stop-color="${sk}"/></linearGradient>
 <radialGradient id="${id}h" cx="38%" cy="35%" r="70%"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#000" stop-opacity=".38"/></radialGradient>
+<linearGradient id="${id}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lite(hr,.28)}"/><stop offset=".5" stop-color="${hr}"/><stop offset="1" stop-color="${dark(hr,.45)}"/></linearGradient>
+<linearGradient id="${id}c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${lite(co,.18)}"/><stop offset=".45" stop-color="${co}"/><stop offset="1" stop-color="${dark(co,.5)}"/></linearGradient>
+<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".34"/></linearGradient>
+<radialGradient id="${id}i"><stop offset="0" stop-color="${lite(o.eyeglow||eye,.35)}"/><stop offset="1" stop-color="${dark(o.eyeglow||eye,.35)}"/></radialGradient>
+<filter id="${id}n" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="3.2"/></filter>
+<filter id="${id}k"><feGaussianBlur stdDeviation="1.4"/></filter>
+<filter id="${id}t"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 0"/></filter>
 <linearGradient id="${id}v" x1="0" y1="0" x2="0" y2="1"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".65"/></linearGradient></defs>
 <rect width="200" height="200" fill="url(#${id}b)"/>`;
+  s+=portScene(o.scene||'city',id,gl,o.bg2);
   // brume et lune/lampe
   if(o.moon)s+=`<circle cx="${o.moon}" cy="42" r="22" fill="${o.moonc||'#c0392b'}" opacity=".55"/><circle cx="${o.moon}" cy="42" r="30" fill="url(#${id}g)"/>`;
   else s+=`<circle cx="160" cy="55" r="50" fill="url(#${id}g)"/>`;
   s+=`<path d="M0 150 Q50 135 100 148 T200 142 V200 H0Z" fill="#ffffff" opacity=".05"/>`;
   // épaules/manteau
-  s+=`<path d="M10 200 Q14 152 60 142 L100 152 L140 142 Q186 152 190 200Z" fill="${co}"/>`;
+  s+=`<path d="M10 200 Q14 152 60 142 L100 152 L140 142 Q186 152 190 200Z" fill="url(#${id}c)"/>`;
+  s+=`<path d="M12 200 Q16 154 60 144" fill="none" stroke="${gl}" stroke-width="2" opacity=".5" filter="url(#${id}k)"/><path d="M40 176 Q70 160 96 188 M160 176 Q130 160 104 188" stroke="#000" stroke-opacity=".18" stroke-width="2" fill="none"/>`;
   s+=`<path d="M60 142 L100 190 L82 150Z" fill="#000" opacity=".28"/><path d="M140 142 L100 190 L118 150Z" fill="#000" opacity=".2"/>`;
   if(o.vest)s+=`<path d="M82 150 L100 200 L118 150 L100 158Z" fill="${o.vest}"/>`;
   // cou
   s+=`<path d="M85 118 L85 148 Q100 160 115 148 L115 118Z" fill="${sk}"/><path d="M85 130 Q100 142 115 130 V148 Q100 160 85 148Z" fill="#000" opacity=".22"/>`;
+  s+=`<circle cx="100" cy="184" r="2.4" fill="${gl}" opacity=".8"/><circle cx="100" cy="196" r="2.4" fill="${gl}" opacity=".7"/>`;
+  if(o.chain)s+=`<path d="M82 160 Q96 186 118 168" stroke="#d8b26a" stroke-width="1.6" fill="none"/><circle cx="118" cy="168" r="3.2" fill="#d8b26a"/>`;
   // col
   if(o.collar!==false)s+=`<path d="M78 146 L100 168 L92 142Z" fill="${o.collarc||'#e8e2d4'}"/><path d="M122 146 L100 168 L108 142Z" fill="${o.collarc||'#e8e2d4'}"/>`;
   if(o.cravat)s+=`<path d="M94 150 L106 150 L110 172 L100 180 L90 172Z" fill="${o.cravat}"/>`;
   // cheveux arrière
-  if(o.style==='long'||o.style==='wavy')s+=`<path d="M52 92 Q44 150 60 168 L76 150 L76 90Z M148 92 Q156 150 140 168 L124 150 L124 90Z" fill="${hr}"/>`;
-  if(o.style==='bun')s+=`<circle cx="100" cy="44" r="15" fill="${hr}"/>`;
+  if(o.style==='long'||o.style==='wavy')s+=`<path d="M52 92 Q44 150 60 168 L76 150 L76 90Z M148 92 Q156 150 140 168 L124 150 L124 90Z" fill="${HRF}"/>`;
+  if(o.style==='bun')s+=`<circle cx="100" cy="44" r="15" fill="${HRF}"/>`;
   // tête
   const fw=o.wide?35:32;
   s+=`<ellipse cx="${100-fw}" cy="100" rx="6" ry="10" fill="${sk}"/><ellipse cx="${100+fw}" cy="100" rx="6" ry="10" fill="${sk}"/>`;
   s+=`<path d="M${100-fw} 86 Q${100-fw} 58 100 56 Q${100+fw} 58 ${100+fw} 86 L${100+fw-2} 108 Q${100+fw-8} 134 100 140 Q${100-fw+8} 134 ${100-fw+2} 108Z" fill="${sk}"/>`;
   s+=`<path d="M${100-fw} 86 Q${100-fw} 58 100 56 Q${100+fw} 58 ${100+fw} 86 L${100+fw-2} 108 Q${100+fw-8} 134 100 140 Q${100-fw+8} 134 ${100-fw+2} 108Z" fill="url(#${id}h)"/>`;
+  s+=`<path d="M${100-fw} 86 Q${100-fw} 58 100 56 Q${100+fw} 58 ${100+fw} 86 L${100+fw-2} 108 Q${100+fw-8} 134 100 140 Q${100-fw+8} 134 ${100-fw+2} 108Z" fill="url(#${id}s)"/>`;
+  s+=`<ellipse cx="78" cy="112" rx="9" ry="6" fill="#d86a6a" opacity=".16" filter="url(#${id}n)"/><ellipse cx="122" cy="112" rx="9" ry="6" fill="#d86a6a" opacity=".12" filter="url(#${id}n)"/>`;
+  s+=`<ellipse cx="86" cy="93" rx="11" ry="6" fill="#000" opacity=".16" filter="url(#${id}k)"/><ellipse cx="114" cy="93" rx="11" ry="6" fill="#000" opacity=".2" filter="url(#${id}k)"/>`;
+  s+=`<path d="M97 96 L95 112" stroke="#fff" stroke-opacity=".22" stroke-width="2" stroke-linecap="round"/><path d="M104 114 Q110 118 106 122" stroke="#000" stroke-opacity=".12" stroke-width="3" fill="none" filter="url(#${id}k)"/><path d="M${100-fw+8} 128 Q100 146 ${100+fw-8} 128" stroke="#000" stroke-opacity=".14" stroke-width="5" fill="none" filter="url(#${id}n)"/>`;
   // cheveux avant
-  if(o.style==='short')s+=`<path d="M${100-fw-2} 90 Q${100-fw-6} 54 100 50 Q${100+fw+6} 54 ${100+fw+2} 90 Q${100+fw-4} 70 100 68 Q${100-fw+4} 70 ${100-fw-2} 90Z" fill="${hr}"/>`;
-  if(o.style==='side')s+=`<path d="M${100-fw-3} 92 Q${100-fw-6} 52 104 50 Q${100+fw+6} 54 ${100+fw+2} 92 Q${100+fw-8} 64 112 66 Q84 62 ${100-fw+2} 80Z" fill="${hr}"/>`;
-  if(o.style==='long'||o.style==='wavy'||o.style==='bun')s+=`<path d="M${100-fw-3} 100 Q${100-fw-8} 50 100 48 Q${100+fw+8} 50 ${100+fw+3} 100 Q${100+fw-2} 70 108 66 Q86 74 ${100-fw+4} 86 Q${100-fw-1} 92 ${100-fw-3} 100Z" fill="${hr}"/>`;
+  if(o.style==='short')s+=`<path d="M${100-fw-2} 90 Q${100-fw-6} 54 100 50 Q${100+fw+6} 54 ${100+fw+2} 90 Q${100+fw-4} 70 100 68 Q${100-fw+4} 70 ${100-fw-2} 90Z" fill="${HRF}"/>`;
+  if(o.style==='side')s+=`<path d="M${100-fw-3} 92 Q${100-fw-6} 52 104 50 Q${100+fw+6} 54 ${100+fw+2} 92 Q${100+fw-8} 64 112 66 Q84 62 ${100-fw+2} 80Z" fill="${HRF}"/>`;
+  if(o.style==='long'||o.style==='wavy'||o.style==='bun')s+=`<path d="M${100-fw-3} 100 Q${100-fw-8} 50 100 48 Q${100+fw+8} 50 ${100+fw+3} 100 Q${100+fw-2} 70 108 66 Q86 74 ${100-fw+4} 86 Q${100-fw-1} 92 ${100-fw-3} 100Z" fill="${HRF}"/>`;
   if(o.style==='bald')s+=`<path d="M${100-fw+4} 70 Q100 52 ${100+fw-4} 70 Q100 60 ${100-fw+4} 70Z" fill="#fff" opacity=".14"/>`;
+  if(o.style!=='bald'){const hl=lite(hr,.5);s+=`<path d="M74 66 Q96 50 124 62 M70 80 Q74 62 92 56 M112 54 Q134 58 132 80" stroke="${hl}" stroke-opacity=".32" stroke-width="1.6" fill="none" stroke-linecap="round"/>`;if(o.style==='long'||o.style==='wavy')s+=`<path d="M56 100 Q50 130 62 156 M144 100 Q150 130 138 156" stroke="${hl}" stroke-opacity=".28" stroke-width="1.6" fill="none"/>`}
   // sourcils, yeux
   s+=`<path d="M78 84 Q86 79 94 84" stroke="${hr==='#e9e4da'?'#bdb7ab':hr}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M106 84 Q114 79 122 84" stroke="${hr==='#e9e4da'?'#bdb7ab':hr}" stroke-width="3" fill="none" stroke-linecap="round"/>`;
   const eyeW=o.eyeglow?`<circle cx="86" cy="94" r="7" fill="${o.eyeglow}" opacity=".35"/><circle cx="114" cy="94" r="7" fill="${o.eyeglow}" opacity=".35"/>`:'';
-  s+=eyeW+`<ellipse cx="86" cy="94" rx="6.5" ry="4" fill="#f1ece2"/><ellipse cx="114" cy="94" rx="6.5" ry="4" fill="#f1ece2"/><circle cx="86" cy="94" r="3.2" fill="${o.eyeglow||eye}"/><circle cx="114" cy="94" r="3.2" fill="${o.eyeglow||eye}"/><circle cx="87" cy="93" r="1" fill="#fff"/><circle cx="115" cy="93" r="1" fill="#fff"/>`;
+  s+=eyeW+`<path d="M78 94 Q86 88.5 94 94 Q86 99 78 94Z" fill="#f4efe6"/><path d="M106 94 Q114 88.5 122 94 Q114 99 106 94Z" fill="#f4efe6"/><circle cx="86" cy="94" r="3.8" fill="url(#${id}i)"/><circle cx="114" cy="94" r="3.8" fill="url(#${id}i)"/><circle cx="86" cy="94" r="1.6" fill="#050308"/><circle cx="114" cy="94" r="1.6" fill="#050308"/><circle cx="87.4" cy="92.6" r="1.1" fill="#fff"/><circle cx="115.4" cy="92.6" r="1.1" fill="#fff"/><path d="M77.5 94 Q86 87.5 94.5 94 M105.5 94 Q114 87.5 122.5 94" stroke="#120a0a" stroke-width="1.8" fill="none" stroke-linecap="round"/>${o.lips?'<path d="M77 93 l-2.5-2 M80 90.6 l-1.4-2.6 M123 93 l2.5-2 M120 90.6 l1.4-2.6" stroke="#120a0a" stroke-width="1.1" stroke-linecap="round"/>':''}`;
   s+=`<path d="M79 98 Q86 102 93 98M107 98 Q114 102 121 98" stroke="#000" stroke-opacity=".25" stroke-width="1.5" fill="none"/>`;
   // nez, bouche
   s+=`<path d="M100 96 L96 114 Q100 118 104 114" stroke="#000" stroke-opacity=".3" stroke-width="2" fill="none" stroke-linecap="round"/>`;
   s+=o.smile?`<path d="M91 126 Q100 132 109 126" stroke="#5a2020" stroke-width="2.4" fill="none" stroke-linecap="round"/>`:`<path d="M92 128 Q100 126 108 128" stroke="#5a2020" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
   if(o.lips)s+=`<path d="M91 127 Q100 124 109 127 Q100 134 91 127Z" fill="${o.lips}"/>`;
   // pilosité
-  if(o.stache)s+=`<path d="M86 120 Q93 114 100 119 Q107 114 114 120 Q107 124 100 121 Q93 124 86 120Z" fill="${hr}"/>`;
-  if(o.beard)s+=`<path d="M70 112 Q72 146 100 150 Q128 146 130 112 Q120 132 100 132 Q80 132 70 112Z" fill="${hr}"/>`;
+  if(o.stache)s+=`<path d="M86 120 Q93 114 100 119 Q107 114 114 120 Q107 124 100 121 Q93 124 86 120Z" fill="${HRF}"/>`;
+  if(o.beard)s+=`<path d="M70 112 Q72 146 100 150 Q128 146 130 112 Q120 132 100 132 Q80 132 70 112Z" fill="${HRF}"/>`;
   if(o.scar)s+=`<path d="M112 78 L122 108" stroke="#7a2a2a" stroke-width="2" /><path d="M110 92 L124 94 M111 100 L123 102" stroke="#7a2a2a" stroke-width="1"/>`;
   if(o.sigil)s+=`<circle cx="100" cy="70" r="5" fill="none" stroke="${o.sigil}" stroke-width="1.6"/><path d="M100 62 V78 M92 70 H108" stroke="${o.sigil}" stroke-width="1.2"/><circle cx="100" cy="70" r="9" fill="${o.sigil}" opacity=".18"/>`;
   if(o.monocle)s+=`<circle cx="114" cy="94" r="10" fill="#fff" opacity=".1" stroke="#d8b26a" stroke-width="2"/><path d="M122 100 Q132 120 126 146" stroke="#d8b26a" stroke-width="1.2" fill="none"/>`;
@@ -1825,26 +1872,26 @@ function portraitSvg(o){
   if(o.hat==='cap')s+=`<path d="M64 68 Q66 36 100 34 Q134 36 136 68Z" fill="#2c2a35"/><path d="M64 68 Q100 76 150 70 Q148 62 136 64Z" fill="#1a1820"/>`;
   if(o.hat==='cloche')s+=`<path d="M60 74 Q58 30 100 28 Q142 30 140 74 Q120 66 100 66 Q80 66 60 74Z" fill="${o.hatc||'#3a2338'}"/><path d="M62 70 Q100 62 138 70" stroke="${o.band||'#d8b26a'}" stroke-width="4" fill="none"/><path d="M128 40 Q150 20 160 36 Q146 34 136 48Z" fill="${o.band||'#d8b26a'}" opacity=".9"/>`;
   if(o.veil)s+=`<path d="M66 80 Q100 70 134 80 L130 112 Q100 120 70 112Z" fill="#000" opacity=".35"/>`;
-  s+=`<rect width="200" height="200" fill="url(#${id}v)"/><rect x="1.5" y="1.5" width="197" height="197" fill="none" stroke="${gl}" stroke-opacity=".5" stroke-width="3" rx="6"/></svg>`;
+  s+=`<rect width="200" height="200" fill="url(#${id}v)"/><rect width="200" height="200" filter="url(#${id}t)" opacity=".16"/><rect x="1.5" y="1.5" width="197" height="197" fill="none" stroke="${gl}" stroke-opacity=".6" stroke-width="3" rx="6"/><rect x="8" y="8" width="184" height="184" fill="none" stroke="${gl}" stroke-opacity=".28" stroke-width="1" rx="3"/><g stroke="${gl}" stroke-opacity=".75" stroke-width="1.6" fill="none"><path d="M8 20 V8 H20 M180 8 H192 V20 M192 180 V192 H180 M20 192 H8 V180"/></g><g fill="${gl}" opacity=".8"><circle cx="8" cy="8" r="2"/><circle cx="192" cy="8" r="2"/><circle cx="192" cy="192" r="2"/><circle cx="8" cy="192" r="2"/></g></svg>`;
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);
 }
 const PORTRAITS=[
-{n:'Détective',o:{skin:'#e3bd9c',hair:'#3a2a1e',coat:'#3b3f4a',vest:'#6b4a2a',bg1:'#2a3340',glow:'#ffd27a',style:'short',hat:'bowler',stache:1,cravat:'#7a1d2a'}},
-{n:'Dame voilée',o:{skin:'#f0d2bd',hair:'#2a1520',coat:'#3a1f3d',bg1:'#33203f',glow:'#b98cff',style:'bun',hat:'cloche',veil:1,lips:'#8a2a3a',hatc:'#25122c',band:'#b98cff'}},
-{n:'Aristocrate',o:{skin:'#efd0b4',hair:'#c9a35a',coat:'#1f2a44',vest:'#d8b26a',bg1:'#3a2e4a',glow:'#d8b26a',style:'side',monocle:1,cravat:'#e8e2d4',smile:1}},
-{n:'Faucon de Nuit',o:{skin:'#c99a78',hair:'#14101a',coat:'#10131f',bg1:'#0f2036',glow:'#6fd8ff',style:'short',hat:'hood',hoodc:'#10131f',eyeglow:'#6fd8ff',sigil:'#6fd8ff'}},
-{n:'Médium',o:{skin:'#e9d2c0',hair:'#e9e4da',coat:'#2b2438',bg1:'#2b1a3c',glow:'#5dffb0',style:'long',eyeglow:'#5dffb0',sigil:'#5dffb0',lips:'#6a3a55'}},
-{n:'Voyou des docks',o:{skin:'#c8946f',hair:'#241a14',coat:'#4a3a2c',bg1:'#2a2218',glow:'#e0a050',style:'short',hat:'cap',scar:1,stache:1}},
-{n:'Savante',o:{skin:'#d9a784',hair:'#3a1c14',coat:'#4a2a26',bg1:'#26333a',glow:'#9ad8ff',style:'bun',glasses:1,smile:1,lips:'#8a3a3a',collarc:'#e8e2d4'}},
-{n:'Soldat balafré',o:{skin:'#d6a47f',hair:'#5a4a3a',coat:'#3a2c2c',vest:'#2c3a2c',bg1:'#2c1c1c',glow:'#c0392b',style:'short',scar:1,beard:1,wide:1}},
-{n:'Prêtre hérétique',o:{skin:'#d8c2ae',hair:'#e9e4da',coat:'#190d1c',bg1:'#2a0d1c',glow:'#c0392b',moon:140,moonc:'#c0392b',style:'bald',beard:1,eyeglow:'#ff4a4a',sigil:'#c0392b',collarc:'#d8d0c0'}},
-{n:'Pâle apothicaire',o:{skin:'#e8dccf',hair:'#14101a',coat:'#1c2b24',bg1:'#12261f',glow:'#5dffb0',style:'side',glasses:1,cravat:'#2a4a38',lips:'#5a3a3a'}},
-{n:'Maraudeur masqué',o:{skin:'#d5a982',hair:'#1a1420',coat:'#201a2c',bg1:'#241632',glow:'#d8b26a',style:'short',hat:'top',band:'#d8b26a',mask:'#14101a',smile:1}},
-{n:'Orpheline des rues',o:{skin:'#e6c3a6',hair:'#6a3a1e',coat:'#4a4350',bg1:'#2c2a38',glow:'#ffd27a',style:'wavy',eye:'#3a6a5a',collar:false}},
-{n:'Capitaine marin',o:{skin:'#c9906a',hair:'#d8d0c0',coat:'#1c2e44',vest:'#2c4a6a',bg1:'#12283a',glow:'#6fd8ff',style:'short',hat:'cap',beard:1,wide:1,smile:1}},
-{n:'Veuve en deuil',o:{skin:'#ecd5c4',hair:'#4a4a52',coat:'#17141e',bg1:'#1a1226',glow:'#b98cff',style:'bun',hat:'cloche',veil:1,hatc:'#0e0b14',band:'#6a5a7a'}},
-{n:'Cultiste de la Lune',o:{skin:'#dccbc0',hair:'#8a1020',coat:'#2a0a14',bg1:'#2c0a1a',glow:'#ff4a4a',moon:60,moonc:'#c0392b',style:'long',eyeglow:'#ff4a4a',sigil:'#ff4a4a',lips:'#7a1020'}},
-{n:'Inspecteur du Yard',o:{skin:'#e0b896',hair:'#6a6a70',coat:'#2e2e38',vest:'#444a5a',bg1:'#20242c',glow:'#ffd27a',style:'side',hat:'bowler',stache:1,wide:1}}
+{n:'Détective',o:{scene:'city',chain:1,skin:'#e3bd9c',hair:'#3a2a1e',coat:'#3b3f4a',vest:'#6b4a2a',bg1:'#2a3340',glow:'#ffd27a',style:'short',hat:'bowler',stache:1,cravat:'#7a1d2a'}},
+{n:'Dame voilée',o:{scene:'window',skin:'#f0d2bd',hair:'#2a1520',coat:'#3a1f3d',bg1:'#33203f',glow:'#b98cff',style:'bun',hat:'cloche',veil:1,lips:'#8a2a3a',hatc:'#25122c',band:'#b98cff'}},
+{n:'Aristocrate',o:{scene:'window',chain:1,skin:'#efd0b4',hair:'#c9a35a',coat:'#1f2a44',vest:'#d8b26a',bg1:'#3a2e4a',glow:'#d8b26a',style:'side',monocle:1,cravat:'#e8e2d4',smile:1}},
+{n:'Faucon de Nuit',o:{scene:'city',skin:'#c99a78',hair:'#14101a',coat:'#10131f',bg1:'#0f2036',glow:'#6fd8ff',style:'short',hat:'hood',hoodc:'#10131f',eyeglow:'#6fd8ff',sigil:'#6fd8ff'}},
+{n:'Médium',o:{scene:'church',skin:'#e9d2c0',hair:'#e9e4da',coat:'#2b2438',bg1:'#2b1a3c',glow:'#5dffb0',style:'long',eyeglow:'#5dffb0',sigil:'#5dffb0',lips:'#6a3a55'}},
+{n:'Voyou des docks',o:{scene:'city',skin:'#c8946f',hair:'#241a14',coat:'#4a3a2c',bg1:'#2a2218',glow:'#e0a050',style:'short',hat:'cap',scar:1,stache:1}},
+{n:'Savante',o:{scene:'lab',skin:'#d9a784',hair:'#3a1c14',coat:'#4a2a26',bg1:'#26333a',glow:'#9ad8ff',style:'bun',glasses:1,smile:1,lips:'#8a3a3a',collarc:'#e8e2d4'}},
+{n:'Soldat balafré',o:{scene:'moon',skin:'#d6a47f',hair:'#5a4a3a',coat:'#3a2c2c',vest:'#2c3a2c',bg1:'#2c1c1c',glow:'#c0392b',style:'short',scar:1,beard:1,wide:1}},
+{n:'Prêtre hérétique',o:{scene:'church',skin:'#d8c2ae',hair:'#e9e4da',coat:'#190d1c',bg1:'#2a0d1c',glow:'#c0392b',moon:140,moonc:'#c0392b',style:'bald',beard:1,eyeglow:'#ff4a4a',sigil:'#c0392b',collarc:'#d8d0c0'}},
+{n:'Pâle apothicaire',o:{scene:'lab',skin:'#e8dccf',hair:'#14101a',coat:'#1c2b24',bg1:'#12261f',glow:'#5dffb0',style:'side',glasses:1,cravat:'#2a4a38',lips:'#5a3a3a'}},
+{n:'Maraudeur masqué',o:{scene:'city',skin:'#d5a982',hair:'#1a1420',coat:'#201a2c',bg1:'#241632',glow:'#d8b26a',style:'short',hat:'top',band:'#d8b26a',mask:'#14101a',smile:1}},
+{n:'Orpheline des rues',o:{scene:'city',skin:'#e6c3a6',hair:'#6a3a1e',coat:'#4a4350',bg1:'#2c2a38',glow:'#ffd27a',style:'wavy',eye:'#3a6a5a',collar:false}},
+{n:'Capitaine marin',o:{scene:'sea',skin:'#c9906a',hair:'#d8d0c0',coat:'#1c2e44',vest:'#2c4a6a',bg1:'#12283a',glow:'#6fd8ff',style:'short',hat:'cap',beard:1,wide:1,smile:1}},
+{n:'Veuve en deuil',o:{scene:'moon',skin:'#ecd5c4',hair:'#4a4a52',coat:'#17141e',bg1:'#1a1226',glow:'#b98cff',style:'bun',hat:'cloche',veil:1,hatc:'#0e0b14',band:'#6a5a7a'}},
+{n:'Cultiste de la Lune',o:{scene:'moon',skin:'#dccbc0',hair:'#8a1020',coat:'#2a0a14',bg1:'#2c0a1a',glow:'#ff4a4a',moon:60,moonc:'#c0392b',style:'long',eyeglow:'#ff4a4a',sigil:'#ff4a4a',lips:'#7a1020'}},
+{n:'Inspecteur du Yard',o:{scene:'city',skin:'#e0b896',hair:'#6a6a70',coat:'#2e2e38',vest:'#444a5a',bg1:'#20242c',glow:'#ffd27a',style:'side',hat:'bowler',stache:1,wide:1}}
 ];
 function portraitPicker(wiz){
   openOv(`<h2>Portraits</h2><div class="muted" style="margin-bottom:8px">Touche un visage pour le choisir.</div>
@@ -2433,11 +2480,11 @@ const QANCH={'Une personne':['Ma petite sœur','Un vieil ami','Mon mentor'],'Un 
 function quickChar(){
   newChar();const c=W.c,pk=o=>{const k=Array.isArray(o)?o:Object.keys(o);return k[Math.floor(Math.random()*k.length)]};
   c.name=pk(QNAMES);c.origin=pk(ORIGINS);c.base={};PIL.forEach(k=>c.base[k]=rollPil());
-  if(c.origin==='heir'){c.base.SPI=Math.max(rollPil(),rollPil());c.heirPath=pk(['harmonie','rebellion'])}
+  c.spi0=c.base.SPI;c.spiH=0;if(c.origin==='heir')c.heirPath=pk(['harmonie','rebellion']);applyHeirSpi(c);
   c.rerolled=true;c.past=pk(PASTS);c.job=pk(JOBS);c.pts={};c.extra=[];
   const names=SKILLS.map(x=>x[0]).sort(()=>Math.random()-.5);
   for(let i=0;i<names.length&&(c.extra||[]).length<dupCount(c);i++)togExtra(names[i]);
-  c.path=pk(PATHS);c.anchorType=pk(['Une personne','Un lieu','Un objet']);c.anchor=pk(QANCH[c.anchorType]);
+  c.spi0=c.base.SPI;applyHeirSpi(c);c.path=pk(PATHS);c.anchorType=pk(['Une personne','Un lieu','Un objet']);c.anchor=pk(QANCH[c.anchorType]);
   c.img=portraitSvg(PORTRAITS[Math.floor(Math.random()*PORTRAITS.length)].o);
   finishWiz();toast('Personnage prêt à jouer : '+esc(c.name)+'. Tu peux tout modifier.','ok');
 }
@@ -2466,6 +2513,16 @@ function syncFail(){if(Date.now()-syncWarn>30000){syncWarn=Date.now();toast('Syn
 window.addEventListener('online',()=>{toast('Réseau de retour : synchronisation…','ok');if(typeof cloudDirty==='function')cloudDirty()});
 window.addEventListener('offline',()=>toast('Hors ligne : tout est gardé sur l\'appareil.','bad'));
 (function(){const st=document.createElement('style');st.textContent=`
+.filet{margin-top:12px;padding:12px;border:2px solid var(--gold);border-radius:12px;background:rgba(216,178,106,.12);animation:filet 1.6s ease-in-out infinite}
+@keyframes filet{50%{box-shadow:0 0 18px rgba(216,178,106,.6)}}
+.stickp{position:sticky;top:0;z-index:7;background:#120a1f}
+.ptbar{height:8px;border-radius:9px;background:#2a1a44;margin-top:8px;overflow:hidden}.ptbar i{display:block;height:100%;background:linear-gradient(90deg,#8a6a2a,#e8c97a);transition:width .25s}
+.skbar{position:relative;height:4px;border-radius:4px;background:#2a1a44;margin-top:4px;max-width:140px}.skbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#b98cff}.skbar u{position:absolute;right:0;top:-2px;bottom:-2px;width:2px;background:var(--gold)}
+.eveil{border-color:#b98cff;box-shadow:0 0 22px rgba(185,140,255,.45);animation:fadein .9s}
+@keyframes fadein{from{opacity:0;transform:translateY(8px)}}
+.potion{text-align:center;padding:10px 0}.pflask{font-size:80px;animation:pf 1.6s ease-in-out infinite;filter:drop-shadow(0 0 18px #d8a64a)}
+@keyframes pf{50%{transform:translateY(-8px) rotate(-8deg);filter:drop-shadow(0 0 34px #ffd47a)}}
+.pline{opacity:0;min-height:24px;margin-top:10px;font-style:italic;color:#d9cfe8;transition:opacity 1s}.pline.show{opacity:1}
 #undobar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(74px + env(safe-area-inset-bottom));z-index:30;display:flex;gap:8px;background:rgba(20,9,31,.96);border:1px solid var(--gold);border-radius:99px;padding:6px 10px;box-shadow:0 4px 20px #000}
 #undobar button{padding:8px 16px;border-radius:99px;font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
