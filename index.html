@@ -1299,27 +1299,6 @@ function tabFiche(c,d){
 const PW_ROLL={'Divination':['pil','SPI'],'Esquive Prémonitoire':['pil','SPI'],'Pas de Côté':['sk','Esquive',20],'Vol d\'Action':['sk','Subterfuge'],'Le Vol':['sk','Subterfuge'],'Suggestion Placative':['sk','Influence'],'Cocktail Instable':['sk','Tir'],'Calme Forcé (Berceuse)':['sk','Influence'],'Vol de Compétence':['sk','Subterfuge'],'Fils Spirituels':['sk','Influence'],'Fils de Désir':['sk','Influence'],'Contrôle Mental de Groupe':['sk','Influence'],'Ordre Post-Hypnotique':['sk','Influence'],'Tentation':['sk','Influence'],'Chant Hypnotique':['sk','Influence'],'Faux-Semblant':['sk','Subterfuge',20],'Vol de Visage':['sk','Subterfuge']};
 function costTxt(x){return x===0?'Passif':Array.isArray(x)?x.join('–')+' Énergie':x==='d4'?'1d4 Énergie':x+' Énergie'}
 const rit={sym:0,herm:0,mat:0,tg:0,sz:2,name:''};
-function tabPow(c,d){
-  const P=PATHS[c.path];if(!P)return'<div class="card muted">Aucune Voie.</div>';
-  const pw=powersOf(c);
-  const nxt=d.sq>5?P.seq[8-(d.sq-1)]:null;
-  let h=`<div class="card"><h2 style="margin:0">${P.n} — ${esc(seqName(c))}</h2><div class="muted">${P.v} · Séquence ${d.sq}</div><div style="margin-top:8px">${P.d}</div>
-    <div style="margin-top:8px"><b>Philosophie :</b> <span class="muted">« ${P.philo} »</span></div>
-    <div style="margin-top:6px"><b>Comment le jouer :</b> <span class="muted">${P.how}</span></div>
-    <div style="margin-top:6px"><b>Déclencheur de digestion :</b> <span class="muted">${P.trig}</span></div>
-    ${d.sq<9?`<div style="margin-top:6px"><b>Rôle de ta Séquence :</b> <span class="muted">${P.seq[8-d.sq].role}</span></div>`:''}</div>
-  <div class="card"><div class="between"><h3>Énergie spirituelle</h3><b class="p" style="font-size:20px">${c.spi} / ${d.spiMax}</b></div>${bar(c.spi,d.spiMax,'var(--purple)')}</div>`;
-  h+=pw.map((p,i)=>{const r=PW_ROLL[p.n];
-    return`<div class="card"><div class="between"><b style="font-family:Cinzel,Georgia,serif">${p.n}</b><span class="pill ${p.c?'live':''}">S${p.s} · ${p.c?costTxt(p.c):'Passif'}</span></div><div class="muted" style="margin:6px 0">${p.x}</div>
-    <div class="row">${p.c?`<button class="pri" onclick="usePower(${i})">Utiliser (−Énergie)</button>`:''}${r?`<button onclick="${r[0]==='pil'?`rollCheck('${p.n.replace(/'/g,"\\'")}',${d.s[r[1]]})`:`rollCheck('${p.n.replace(/'/g,"\\'")}',${skillVal(r[1],c)},{bonus:${r[2]||0}})`}">Jet : ${r[1]}${r[2]?' +'+r[2]:''}</button>`:''}</div></div>`}).join('');
-  h+=`<div class="card"><h3>Acting : valider la Digestion</h3>
-    <div style="margin-top:6px"><b>Valide :</b> <span class="muted">${P.valid}</span></div>
-    <div style="margin-top:6px"><b>Invalide :</b> <span class="muted">${P.invalid}</span></div>
-    <div style="margin-top:6px"><b>Moments de Digestion :</b> <span class="muted">${P.mom}</span></div>
-    <div class="muted" style="margin-top:8px">Contradiction mineure : avertissement. Répétée : Volonté −20 % ou +1d4 Corruption. Majeure : +1d6 Corruption et −1 point de Digestion.</div></div>`;
-  if(nxt)h+=`<div class="card"><h3>Prochaine Séquence</h3><div class="muted" style="margin-top:6px"><b>${nxt.n}</b> — ${nxt.role}<br>Pouvoirs : ${nxt.pw.map(x=>x[0]).join(' · ')}</div></div>`;
-  return h;
-}
 function doRitual(){
   const c=cur(),d=derive(c);
   if(c.spi<rit.sz){toast('Pas assez d\'Énergie spirituelle.','bad');return}
@@ -2118,6 +2097,72 @@ function tabComp(c){
 .skv>b{font-size:26px;font-family:Cinzel,Georgia,serif;color:var(--gold);line-height:1;text-shadow:0 0 10px rgba(216,178,106,.45)}
 .skv>b small{font-size:12px}
 .skv .star{position:static;margin-top:4px;border:0;background:none;padding:2px 8px;font-size:22px;min-width:0}
+`;document.head.appendChild(st)})();
+
+
+/* ===================== POUVOIRS : version simple ===================== */
+let powSec='act';
+const POW_SECS=[['act','⚡','Actifs'],['pas','🌙','Passifs'],['voie','🎭','Ma Voie'],['next','🪜','Suite']];
+function powGo(s){powSec=s;window.scrollTo(0,0);sheet()}
+function powMin(cost){return Array.isArray(cost)?cost[0]:cost==='d4'?1:cost}
+function powCard(p,i,c,d){
+  const r=PW_ROLL[p.n],q=p.n.replace(/'/g,"\\'"),act=!!p.c,min=act?powMin(p.c):0,can=c.spi>=min;
+  const rb=r?(r[0]==='pil'?`<button class="pbtn" onclick="rollCheck('${q}',${d.s[r[1]]})">🎲 Jet : ${r[1]}</button>`:`<button class="pbtn" onclick="rollCheck('${q}',${skillVal(r[1],c)},{bonus:${r[2]||0}})">🎲 Jet : ${r[1]}${r[2]?' +'+r[2]:''} <b>${Math.max(1,Math.min(99,skillVal(r[1],c)+(r[2]||0)))} %</b></button>`):'';
+  return`<div class="pwc ${act?'act':'pas'}"><div class="between"><b>${act?'⚡':'🌙'} ${p.n}</b>${act?`<span class="pcost">${costTxt(p.c)}</span>`:'<span class="pcost pa">Toujours actif</span>'}</div>
+  <div class="pwx">${p.x}</div>
+  <div class="row" style="margin-top:8px">${act?`<button class="pri pbtn" ${can?'':'disabled'} onclick="usePower(${i})">${can?'⚡ Utiliser':'Pas assez d\'Énergie'}</button>`:''}${rb}</div></div>`;
+}
+function tabPow(c,d){
+  const P=PATHS[c.path];if(!P)return'<div class="card muted">Aucune Voie.</div>';
+  const pw=powersOf(c),nxt=d.sq>5?P.seq[8-(d.sq-1)]:null;
+  let h=`<div class="card pwhero"><div class="muted">${P.v} · Séquence ${d.sq}</div><h2 style="margin:2px 0">${P.n} : ${esc(seqName(c))}</h2><div style="margin-top:6px">${P.d}</div>
+    <div class="between" style="margin-top:12px"><b>🔥 Énergie spirituelle</b><b class="p" style="font-size:20px">${c.spi} / ${d.spiMax}</b></div>${bar(c.spi,d.spiMax,'var(--purple)')}</div>
+  <div class="seg pseg">${POW_SECS.map(x=>`<button class="${powSec===x[0]?'on':''}" onclick="powGo('${x[0]}')"><span>${x[1]}</span>${x[2]}</button>`).join('')}</div>`;
+  if(powSec==='act'||powSec==='pas'){
+    const want=powSec==='act';let any=false,last=-1;
+    pw.forEach((p,i)=>{if(!!p.c!==want)return;any=true;
+      if(p.s!==last){last=p.s;const nm=p.s===9?P.n:(P.seq[8-p.s]||{}).n;h+=`<h3 style="margin:14px 4px 4px">Séquence ${p.s} · ${nm||''}${p.s===d.sq&&d.sq<9?' <span class="pill live">Nouveau</span>':''}</h3>`}
+      h+=powCard(p,i,c,d)});
+    if(!any)h+=`<div class="card muted">${want?'Aucun pouvoir actif pour l\'instant.':'Aucun pouvoir passif pour l\'instant.'}</div>`;
+    else if(want)h+=`<div class="muted" style="text-align:center;margin:10px">Un pouvoir « utilisé » retire son coût en Énergie. Une nuit de repos rend tout.</div>`;
+  }else if(powSec==='voie'){
+    h+=`<div class="card"><h3>💭 Philosophie</h3><div style="margin-top:6px">« ${P.philo} »</div></div>
+    <div class="card"><h3>🎭 Comment la jouer</h3><div style="margin-top:6px">${P.how}</div>${d.sq<9?`<div class="muted" style="margin-top:8px"><b>Rôle de ta Séquence :</b> ${P.seq[8-d.sq].role}</div>`:''}</div>
+    <div class="card"><h3>🧪 Pour digérer ta potion</h3><div class="muted">Le Gardien valide tes moments d'Acting. On ne digère que quand on <i>devient</i> son rôle.</div>
+    <div class="pwbox ok"><b>✅ Ça compte</b><span>${P.valid}</span></div>
+    <div class="pwbox ko"><b>❌ Ça ne compte pas</b><span>${P.invalid}</span></div>
+    <div class="pwbox mo"><b>✨ Moments de Digestion</b><span>${P.mom}</span></div>
+    <div class="pwbox tr"><b>🔑 Déclencheur</b><span>${P.trig}</span></div></div>
+    <div class="card"><h3>⚠ Si tu contredis ton rôle</h3><div class="muted" style="margin-top:6px">Contradiction mineure : un avertissement.<br>Répétée : Volonté −20 % ou +1d4 Corruption.<br>Majeure : +1d6 Corruption et −1 point de Digestion.</div></div>`;
+  }else{
+    if(!nxt)h+=`<div class="card" style="text-align:center"><h3>👑 Séquence 5</h3><div class="muted" style="margin-top:6px">Le sommet de l'histoire. Aucun pouvoir ne t'attend au-delà.</div></div>`;
+    else{
+      h+=`<div class="card"><div class="muted">Prochaine Séquence ${d.sq-1}</div><h2 style="margin:2px 0">${nxt.n}</h2><div style="margin-top:6px">${nxt.role}</div>
+      <div style="margin-top:10px"><b>Digestion :</b> ${c.digest}/${(DIG[d.sq]||[0])[0]}</div>${bar(c.digest,(DIG[d.sq]||[1])[0],'#d8b26a')}</div>
+      <div class="card"><h3>🎁 Ce que tu gagneras</h3>${nxt.pw.map(x=>`<div class="pwbox"><b>${x[0]}</b><span>${x[2]||''}</span></div>`).join('')}
+      <div class="muted" style="margin-top:8px">+1d6 PV max · +2 Énergie max · Corruption réduite</div></div>`;
+      const rc=RISE_COST[d.sq];
+      if(rc)h+=`<div class="card"><h3>🧰 Pour boire la potion</h3>${rc.split(' · ').map(x=>`<div class="pwbox"><span>• ${x}</span></div>`).join('')}</div>`;
+    }
+  }
+  return h;
+}
+(function(){const st=document.createElement('style');st.textContent=`
+.pseg{display:flex;gap:6px;margin:12px 0;background:none;border:0;padding:0}
+.pseg button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:9px 2px;font-size:12px;border-radius:12px}
+.pseg button span{font-size:20px}
+.pseg button.on{background:var(--gold);color:#1a1005;border-color:var(--gold)}
+.pwc{margin:8px 0;padding:14px;border-radius:14px;background:linear-gradient(160deg,rgba(60,30,110,.35),rgba(15,8,30,.85));border:1px solid rgba(160,110,255,.3)}
+.pwc.act{border-color:rgba(216,178,106,.45)}
+.pwc b{color:var(--gold);font-size:15px}
+.pwx{margin-top:6px;font-size:13px;line-height:1.45;color:#d6cce6}
+.pcost{font-size:12px;padding:3px 9px;border-radius:99px;background:rgba(150,100,255,.25);color:#cfa9ff;white-space:nowrap}
+.pcost.pa{background:rgba(120,200,150,.18);color:#9fe0b0}
+.pbtn{flex:1}
+.pbtn:disabled{opacity:.45}
+.pwbox{margin-top:8px;padding:10px;border-radius:10px;background:rgba(10,6,20,.6);border:1px solid rgba(160,110,255,.2);display:flex;flex-direction:column;gap:3px;text-align:left}
+.pwbox b{font-size:13px}.pwbox span{font-size:13px;color:#c9bfdc;line-height:1.4}
+.pwbox.ok{border-color:rgba(120,200,150,.45)}.pwbox.ko{border-color:rgba(230,100,100,.45)}.pwbox.mo{border-color:rgba(216,178,106,.45)}
 `;document.head.appendChild(st)})();
 
 /* ===================== MULTIJOUEUR : COMPTE, PARTIES, GARDIEN ===================== */
