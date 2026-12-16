@@ -1120,23 +1120,8 @@ function tabJeu(c,d){
   </div>
   ${dicePanel()}
   ${sess?`<div class="card"><h3>Jets de la table</h3><div class="log" id="feed">${feedHtml(6)}</div></div>`:''}
-  <div class="card cor"><h3 style="text-align:center;color:${c.cor>=50?'#ff7a7a':'var(--gold)'}">⚠ Corruption — ${c.cor} / 100</h3>
-    ${corGauge(c.cor,d.corMin)}
-    <div class="corticks"><span style="left:0">0</span><span style="left:25%">25</span><span style="left:50%">50</span><span style="left:75%">75</span><span style="left:100%">100</span></div>
-    <div class="muted" style="text-align:center;margin:8px 0">${corText(c.cor)}${d.corMin?`<br>Plancher : ${d.corMin}`:''}</div>
-    <div class="chips" style="justify-content:center"><button class="chip fav" onclick="corMenu()">+ Source de Corruption</button><button class="chip" onclick="trk('cor',-1,100)">−1</button><button class="chip" onclick="trk('cor',1,100)">+1</button><button class="chip fav" onclick="rollCheck('Volonté',${d.s.CTL},{ctl:true})">Jet de Volonté</button></div>
-    <div class="muted" style="margin:10px 0 4px;text-align:center">Réduire la Corruption</div>
-    <div class="chips" style="justify-content:center"><button class="chip" onclick="reduceCor('ancre')">Ancre −1d6 ${c.ancreUsed?'✔':''}</button><button class="chip" onclick="reduceCor('ally')">Soutien allié −1d4 ${c.allyUsed?'✔':''}</button><button class="chip" onclick="reduceCor('church')">Église −2d6</button></div></div>
-  <div class="card"><h3 style="text-align:center">Digestion de la potion</h3>
-    ${dg?`<div class="dgrow" style="flex-wrap:wrap">${Array.from({length:dg[0]},(_,i)=>`<i class="dgb ${c.digest>=i+1?'on':c.digest>=i+.5?'half':''}"></i>`).join('')}<span class="muted">${fmt(c.digest)} / ${dg[0]}</span></div>
-    <div class="muted" style="margin-top:6px">Ce scénario : <b>${fmt(c.digScen||0)} / ${d.digCap}</b> points max${c.origin==='heir'&&c.heirPath==='harmonie'?' (Résonance)':''} · Séquence ${d.sq} → ${d.sq-1} (${SEQ_SCEN[d.sq]})</div>
-    <div class="muted" style="margin-top:8px">Rôle : « ${P.philo} »</div>
-    <div style="margin-top:6px"><b>Déclencheur :</b> <span class="muted">${P.trig}</span></div>
-    <div class="chips" style="margin-top:10px"><button class="chip" onclick="digAdd(-.5)">−0,5</button><button class="chip" onclick="digAdd(.5)">+0,5</button><button class="chip" onclick="digAdd(1)">+1</button><button class="chip" onclick="digAdd(2)">+2</button><button class="chip" onclick="digAdd(3)">+3</button></div>
-    <div class="muted" style="margin-top:6px">Le Gardien valide tes moments d'Acting : 0,5 · 1 · 2 · 3 (rare). Règle d'or : on ne digère que quand on <i>devient</i> son rôle, pas quand on le simule.</div>
-    ${c.undoRise?`<button class="dng" style="width:100%;margin-top:10px" onclick="undoRise()">↩ Annuler la dernière montée de Séquence</button>`:''}
-    ${full?`<button class="pri" style="width:100%;margin-top:10px" onclick="riseOpen()">Digestion complète : as-tu bu la potion ${esc(nextName(c))} ?</button>`:''}`
-    :`<div class="muted" style="text-align:center">Séquence 5 : le sommet de l'histoire. Aucun personnage joueur ne va plus loin.</div>`}</div>
+  ${corCard(c,d)}
+  ${digCard(c,d,P,dg,full)}
   <div class="card"><div class="between"><div><h3>Destin</h3><div class="muted">Forcer le destin : ${c.fate||0}/3 ce scénario (+1d4 Corruption, jamais sur un 00)</div></div>${c.origin==='human'?`<div style="font-size:26px;color:var(--gold)">${'●'.repeat(c.destin)}${'○'.repeat(Math.max(0,2-c.destin))}</div>`:''}</div>
     ${c.origin==='human'?`<div class="muted">Points de Destin : relancer un jet raté, sans Corruption.</div><div class="row" style="margin-top:8px"><button class="sm" onclick="trk('destin',-1,2)">−</button><button class="sm" onclick="trk('destin',1,2)">+</button></div>`:''}
     <div class="row" style="margin-top:8px"><button onclick="newScenario()">Nouveau scénario</button><button onclick="rest('night')">Nuit de repos</button><button onclick="rest('med')">Méditation 1 h</button></div></div>`;
@@ -2275,6 +2260,107 @@ function pilRoll(k){
 .tcard.flip{animation:tcf .7s ease-in-out}
 @keyframes tcf{0%{transform:rotateY(0)}50%{transform:rotateY(90deg) scale(1.05)}100%{transform:rotateY(360deg)}}
 .nofx .tcard::after{display:none}
+`;document.head.appendChild(st)})();
+
+
+/* ===================== CORRUPTION et DIGESTION : jauges illustrées ===================== */
+const COR_COL=['#5fd3b0','#9b8cff','#c24ee8','#e0253f'];
+function arcP(cx,cy,r,a0,a1){const p=a=>[cx+r*Math.cos(a*Math.PI/180),cy+r*Math.sin(a*Math.PI/180)];const s=p(a0),e=p(a1);return`M${s[0].toFixed(1)} ${s[1].toFixed(1)}A${r} ${r} 0 ${(a1-a0)>180?1:0} 1 ${e[0].toFixed(1)} ${e[1].toFixed(1)}`}
+function corCard(c,d){
+  const v=Math.max(0,Math.min(100,c.cor||0)),band=Math.min(3,corBand(v)),col=COR_COL[band],R=88,cx=110,cy=108;
+  const ang=x=>180+1.8*x; /* 0 -> 180°, 100 -> 360° (arc du dessus) */
+  let arcs='';
+  for(let s=0;s<4;s++){
+    const a0=ang(s*25)+1.6,a1=ang(s*25+25)-1.6;
+    arcs+=`<path d="${arcP(cx,cy,R,a0,a1)}" stroke="${COR_COL[s]}" stroke-width="13" fill="none" stroke-linecap="round" opacity=".2"/>`;
+    const fillTo=Math.max(s*25,Math.min(s*25+25,v));
+    if(fillTo>s*25)arcs+=`<path d="${arcP(cx,cy,R,a0,Math.max(a0+.5,ang(fillTo)-(fillTo>=s*25+25?1.6:0)))}" stroke="${COR_COL[s]}" stroke-width="13" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 5px ${COR_COL[s]})"/>`;
+  }
+  const tick=x=>{const a=ang(x)*Math.PI/180;return`<line x1="${(cx+(R-12)*Math.cos(a)).toFixed(1)}" y1="${(cy+(R-12)*Math.sin(a)).toFixed(1)}" x2="${(cx+(R+11)*Math.cos(a)).toFixed(1)}" y2="${(cy+(R+11)*Math.sin(a)).toFixed(1)}" stroke="#d8b26a" stroke-width="1.2" opacity=".7"/>`};
+  const floor=d.corMin?(()=>{const a=ang(d.corMin)*Math.PI/180;return`<circle cx="${(cx+(R+16)*Math.cos(a)).toFixed(1)}" cy="${(cy+(R+16)*Math.sin(a)).toFixed(1)}" r="3.5" fill="#d8b26a"/>`})():'';
+  const labels=[0,25,50,75,100].map(x=>{const a=ang(x)*Math.PI/180;return`<text x="${(cx+(R+25)*Math.cos(a)).toFixed(1)}" y="${(cy+(R+25)*Math.sin(a)+3).toFixed(1)}" text-anchor="middle" font-size="9" fill="#9d92b4">${x}</text>`}).join('');
+  const nd=1.8*v-90;
+  const svg=`<svg viewBox="0 0 220 128" class="corsvg">${[0,25,50,75,100].map(tick).join('')}${arcs}${floor}${labels}
+   <g class="needle ${band>=2?'shake':''}" style="transform:rotate(${nd}deg);transform-origin:${cx}px ${cy}px"><path d="M${cx} ${cy-R+6}L${cx+4.5} ${cy}L${cx-4.5} ${cy}z" fill="${col}" stroke="#0a0612" stroke-width="1"/></g>
+   <circle cx="${cx}" cy="${cy}" r="9" fill="#0a0612" stroke="${col}" stroke-width="2.4"/><circle cx="${cx}" cy="${cy}" r="3" fill="${col}"/></svg>`;
+  const b=CORB[corBand(v)];
+  return`<div class="card cor corc" style="--cc:${col}"><div class="between" style="justify-content:center;gap:8px"><span class="cico">🌑</span><h3 style="margin:0;letter-spacing:.14em">CORRUPTION</h3></div>
+    ${svg}
+    <div class="cnum"><b>${v}</b><span>/100</span></div>
+    <div class="cband" style="color:${col}">${b[1]}</div>
+    <div class="cdesc">${b[2]}${d.corMin?`<br><span style="color:#d8b26a">Plancher : ${d.corMin}</span>`:''}</div>
+    <div class="cgrid"><button class="cbtn big" onclick="corMenu()">☠ Source de Corruption</button><button class="cbtn big" onclick="rollCheck('Volonté',${d.s.CTL},{ctl:true})">🧠 Jet de Volonté</button></div>
+    <div class="cfine"><button class="cbtn sm2" onclick="trk('cor',-1,100)">−1</button><span class="muted">ajuster</span><button class="cbtn sm2" onclick="trk('cor',1,100)">+1</button></div>
+    <div class="csec">Réduire la Corruption</div>
+    <div class="cgrid3"><button class="cbtn" onclick="reduceCor('ancre')"><span>⚓</span>Ancre<small>−1d6 ${c.ancreUsed?'✔':''}</small></button><button class="cbtn" onclick="reduceCor('ally')"><span>🤝</span>Allié<small>−1d4 ${c.allyUsed?'✔':''}</small></button><button class="cbtn" onclick="reduceCor('church')"><span>⛪</span>Église<small>−2d6</small></button></div></div>`;
+}
+function digCard(c,d,P,dg,full){
+  if(!dg)return`<div class="card" style="text-align:center"><h3>👑 Séquence 5</h3><div class="muted" style="margin-top:6px">Le sommet de l'histoire. Aucun personnage joueur ne va plus loin.</div></div>`;
+  const n=dg[0],dig=c.digest||0,gap=n>10?5:7,cx=60,cy=60,r=48;
+  let ring='';
+  for(let i=0;i<n;i++){
+    const a0=-90+i*360/n+gap/2,a1=-90+(i+1)*360/n-gap/2;
+    ring+=`<path d="${arcP(cx,cy,r,a0,a1)}" stroke="#3a2a60" stroke-width="10" fill="none" stroke-linecap="round" opacity=".6"/>`;
+    if(dig>=i+1)ring+=`<path d="${arcP(cx,cy,r,a0,a1)}" stroke="#e8c97a" stroke-width="10" fill="none" stroke-linecap="round" style="filter:drop-shadow(0 0 4px #e8c97a)"/>`;
+    else if(dig>=i+.5)ring+=`<path d="${arcP(cx,cy,r,a0,(a0+a1)/2)}" stroke="#e8c97a" stroke-width="10" fill="none" stroke-linecap="round" opacity=".85"/>`;
+  }
+  const lvl=Math.max(0,Math.min(1,dig/n)),ly=(86-52*lvl).toFixed(1);
+  const flask=`<g><clipPath id="fk"><path d="M52 34h16v14l14 24q4 10-6 14H44q-10-4-6-14l14-24z"/></clipPath>
+    <g clip-path="url(#fk)"><rect x="30" y="${ly}" width="64" height="60" fill="#d8a64a" opacity=".85"/><path d="M30 ${ly}q8-4 16 0t16 0t16 0V100H30z" fill="#f3d58f" opacity=".5" class="wv"/></g>
+    <path d="M52 34h16v14l14 24q4 10-6 14H44q-10-4-6-14l14-24zM50 34h20" fill="none" stroke="#e8c97a" stroke-width="2.4" stroke-linejoin="round"/></g>`;
+  const cap=d.digCap,pips=Array.from({length:cap},(_,i)=>`<i class="dpip ${(c.digScen||0)>=i+1?'on':(c.digScen||0)>=i+.5?'half':''}"></i>`).join('');
+  return`<div class="card digc ${full?'full':''}"><div class="between" style="justify-content:center;gap:8px"><span class="cico">🧪</span><h3 style="margin:0;letter-spacing:.14em">DIGESTION</h3></div>
+    <div class="dgtop"><div class="dgring"><svg viewBox="0 0 120 120">${ring}${flask}</svg><div class="dgn"><b>${fmt(dig)}</b><span>/${n}</span></div></div>
+    <div class="dginfo"><div class="muted">Séquence ${d.sq} → ${d.sq-1}</div><div class="dgnext">${esc(nextName(c))}</div><div class="muted" style="margin-top:2px">${SEQ_SCEN[d.sq]}</div>
+    <div class="dgscen"><small>Ce scénario</small><div>${pips}<em>${fmt(c.digScen||0)} / ${cap}</em></div>${c.origin==='heir'&&c.heirPath==='harmonie'?'<small style="color:#d8b26a">Résonance sanguine</small>':''}</div></div></div>
+    <div class="dgq">« ${P.philo} »</div>
+    <div class="pwbox tr"><b>🔑 Déclencheur</b><span>${P.trig}</span></div>
+    <div class="dgchips">${[[-.5,'−0,5'],[.5,'+0,5'],[1,'+1'],[2,'+2'],[3,'+3']].map(x=>`<button class="cbtn sm2" onclick="digAdd(${x[0]})">${x[1]}</button>`).join('')}</div>
+    <div class="muted" style="margin-top:8px;font-size:12px">Le Gardien valide tes moments d'Acting. On ne digère que quand on <i>devient</i> son rôle, pas quand on le simule.</div>
+    ${c.undoRise?`<button class="dng" style="width:100%;margin-top:10px" onclick="undoRise()">↩ Annuler la dernière montée de Séquence</button>`:''}
+    ${full?`<button class="pri dgdrink" onclick="riseOpen()">🧪 Boire la potion ${esc(nextName(c))} ?</button>`:''}</div>`;
+}
+(function(){const st=document.createElement('style');st.textContent=`
+.corc{border-color:var(--cc);box-shadow:0 0 24px color-mix(in srgb,var(--cc) 35%,transparent),inset 0 0 30px rgba(0,0,0,.5);text-align:center}
+.cico{font-size:20px}
+.corsvg{width:100%;max-width:300px;margin:6px auto 0;display:block;overflow:visible}
+.needle{transition:transform 1s cubic-bezier(.3,1.5,.5,1)}
+.needle.shake{animation:ndl 1.4s ease-in-out infinite}
+@keyframes ndl{0%,100%{transform:rotate(var(--r,0deg))}}
+.needle.shake path{animation:ndj .18s steps(2) infinite}
+@keyframes ndj{0%{transform:translateX(0)}100%{transform:translateX(.8px)}}
+.cnum{margin-top:-4px}
+.cnum b{font-family:Cinzel,Georgia,serif;font-size:44px;font-weight:600;color:#fff;text-shadow:0 0 18px var(--cc);line-height:1}
+.cnum span{font-size:14px;color:#9d92b4;margin-left:2px}
+.cband{font-family:Cinzel,Georgia,serif;font-size:17px;letter-spacing:.2em;text-transform:uppercase;margin-top:2px;text-shadow:0 0 10px currentColor}
+.cdesc{font-size:13px;color:#b9aed0;margin:6px 8px 12px;line-height:1.4}
+.cgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cbtn{padding:10px 6px;border-radius:12px;background:linear-gradient(160deg,rgba(70,34,120,.5),rgba(18,9,34,.9));border:1px solid rgba(160,110,255,.4);color:#eadff5;font-size:13px}
+.cbtn.big{padding:13px 6px;font-size:14px;border-color:var(--cc)}
+.cbtn.sm2{padding:7px 16px;font-size:14px;border-radius:99px;color:var(--gold)}
+.cbtn:active{background:var(--gold);color:#1a1005}
+.cfine{display:flex;align-items:center;justify-content:center;gap:14px;margin:10px 0 2px}
+.csec{margin:12px 0 6px;font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#9d92b4}
+.cgrid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cgrid3 .cbtn{display:flex;flex-direction:column;align-items:center;gap:1px}
+.cgrid3 .cbtn span{font-size:22px}.cgrid3 .cbtn small{color:var(--gold);font-size:12px}
+.digc{text-align:left}
+.dgtop{display:flex;align-items:center;gap:12px;margin-top:8px}
+.dgring{position:relative;width:132px;height:132px;flex:none}
+.dgring svg{width:100%;height:100%}
+.dgn{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-family:Cinzel,Georgia,serif;line-height:1}
+.dgn b{font-size:20px;color:#fff3d4;text-shadow:0 0 8px #000,0 0 10px #000}.dgn span{font-size:11px;color:#d9cfe8;text-shadow:0 0 6px #000}
+.dginfo{flex:1;min-width:0}
+.dgnext{font-family:Cinzel,Georgia,serif;font-size:20px;color:var(--gold);line-height:1.15}
+.dgscen{margin-top:8px}.dgscen small{display:block;color:#9d92b4;font-size:11px}
+.dpip{display:inline-block;width:14px;height:14px;border-radius:50%;border:1.5px solid #6b5aa0;margin-right:5px;vertical-align:middle}
+.dpip.on{background:#e8c97a;border-color:#e8c97a;box-shadow:0 0 8px #e8c97a}.dpip.half{background:linear-gradient(90deg,#e8c97a 50%,transparent 50%);border-color:#e8c97a}
+.dgscen em{font-style:normal;font-size:12px;color:#c9bfdc}
+.dgq{margin:12px 4px 4px;font-style:italic;color:#cbb98a;font-size:14px;text-align:center}
+.dgchips{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.dgdrink{width:100%;margin-top:12px;padding:14px;font-size:16px;animation:drk 1.8s ease-in-out infinite}
+@keyframes drk{0%,100%{box-shadow:0 0 8px rgba(216,178,106,.4)}50%{box-shadow:0 0 28px rgba(255,220,130,.95)}}
+.digc.full{border-color:var(--gold);box-shadow:0 0 22px rgba(216,178,106,.45)}
 `;document.head.appendChild(st)})();
 
 /* ===================== MULTIJOUEUR : COMPTE, PARTIES, GARDIEN ===================== */
